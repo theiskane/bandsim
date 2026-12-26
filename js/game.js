@@ -36,16 +36,21 @@ function endSong() {
   startScreen.hidden = false;
   startMessage.textContent = "Kiitos, yleisö villiintyi!";
   startButton.textContent = "Soita uudelleen";
-  // A last drum hit must not press the button by accident.
+  // A last drum hit must not press a button by accident.
   startButton.disabled = true;
-  setTimeout(() => { startButton.disabled = false; }, 1000);
+  calibrateButton.disabled = true;
+  setTimeout(() => {
+    startButton.disabled = false;
+    calibrateButton.disabled = false;
+  }, 1000);
 }
 
 // Runs on every screen refresh while the song plays.
 // The time comes from the audio clock, so the picture cannot drift away from the music.
 function updateScreen(frameTime) {
   if (drumKit.hidden) return; // the song has ended
-  const songTime = getSmoothSongTime(frameTime);
+  // The player hears everything a little late, so the picture waits just as long.
+  const songTime = getSmoothSongTime(frameTime) - delaySeconds;
   showCountIn(songTime);
   drawNotes(songTime);
   requestAnimationFrame(updateScreen);

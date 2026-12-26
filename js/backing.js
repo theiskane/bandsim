@@ -13,7 +13,7 @@ function renderBacking() {
   const bassAmp = createAmp(context, { drive: 2, lowCut: 35, highCut: 900, volume: 0.4 });
 
   for (let beat = 0; beat < song.beatsPerBar; beat++) {
-    addClick(context, beat * secondsPerBeat);
+    addClick(context, context.destination, beat * secondsPerBeat);
   }
 
   for (const note of createSongNotes()) {
@@ -67,15 +67,15 @@ function addString(context, amp, note, time, frequency) {
   string.stop(time + length);
 }
 
-// A drumstick click for the count-in.
-function addClick(context, time) {
+// A drumstick click for the count-in and the calibration.
+function addClick(context, output, time) {
   const click = context.createOscillator();
   click.type = "triangle";
   click.frequency.value = 1800;
   const fade = context.createGain();
   fade.gain.setValueAtTime(0.6, time);
   fade.gain.exponentialRampToValueAtTime(0.001, time + 0.06);
-  click.connect(fade).connect(context.destination);
+  click.connect(fade).connect(output);
   click.start(time);
   click.stop(time + 0.06);
 }

@@ -123,3 +123,48 @@ p {
   height: 100%;
   pointer-events: none;
 }
+
+h2 {
+  margin: 0 0 12px;
+  color: var(--accent);
+}
+
+.small-text {
+  margin-top: 8px;
+  font-size: 0.9375rem;
+  opacity: 0.8;
+}
+
+/* A less important button next to the main one */
+.plain-button {
+  margin-top: 16px;
+  padding: 12px 24px;
+  border: 2px solid var(--text);
+  border-radius: 12px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+}
+
+.tap-area {
+  width: 100%;
+  max-width: 400px;
+  height: 40vh;
+  margin-top: 24px;
+  border: 2px solid var(--accent);
+  border-radius: 12px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 1.25rem;
+  font-weight: 700;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.tap-area.hit {
+  background: var(--accent);
+  color: var(--background);
+}

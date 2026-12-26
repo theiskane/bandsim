@@ -58,6 +58,13 @@ function createNoise(context) {
   return buffer;
 }
 
+// The moment on the audio clock when a finger touched the screen. The code may
+// run slightly after the touch, so that waiting time is subtracted.
+function getTapTime(event) {
+  const waitedSeconds = (performance.now() - event.timeStamp) / 1000;
+  return audioContext.currentTime - waitedSeconds;
+}
+
 // A volume control that starts loud and fades out, like a struck drum.
 function createFade(time, volume, duration) {
   const fade = audioContext.createGain();

@@ -5,13 +5,23 @@
   <!-- Use the phone's real width instead of a shrunken desktop page -->
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Bändisimulaattori</title>
-  <link rel="stylesheet" href="style.css?v=4">
+  <link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
   <main id="start-screen" class="start-screen">
     <h1>Bändisimulaattori</h1>
     <p id="start-message">Istu rumpujen taakse ja soita bändin mukana.</p>
     <button id="start-button" class="start-button" type="button" disabled>Viritetään…</button>
+    <button id="calibrate-button" class="plain-button" type="button">Kalibroi viive</button>
+    <p id="delay-info" class="small-text"></p>
+  </main>
+
+  <main id="calibration-screen" class="start-screen" hidden>
+    <h2>Viiveen kalibrointi</h2>
+    <p id="calibration-message"></p>
+    <button id="tap-area" class="tap-area" type="button">Napauta tähän</button>
+    <button id="retry-button" class="start-button" type="button">Uudelleen</button>
+    <button id="calibration-back-button" class="plain-button" type="button">Takaisin</button>
   </main>
 
   <!-- data-drum tells the code which sound each pad plays -->
@@ -25,10 +35,11 @@
   </main>
 
   <!-- The number after "?v=" makes phones fetch new files after an update -->
-  <script src="js/song.js?v=4"></script>
-  <script src="js/backing.js?v=4"></script>
-  <script src="js/audio.js?v=4"></script>
-  <script src="js/notes.js?v=4"></script>
-  <script src="js/game.js?v=4"></script>
+  <script src="js/song.js?v=5"></script>
+  <script src="js/backing.js?v=5"></script>
+  <script src="js/audio.js?v=5"></script>
+  <script src="js/notes.js?v=5"></script>
+  <script src="js/calibration.js?v=5"></script>
+  <script src="js/game.js?v=5"></script>
 </body>
 </html>
