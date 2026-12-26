@@ -76,20 +76,19 @@ const powerChord = [1, 1.5, 2];
 // The second one is a few milliseconds late and very slightly out of tune.
 function addRecordedGuitar(context, notes, samples) {
   const guitarists = [
-    { amp: createGuitarAmp(context, { gain: 14, presence: 2400 }), late: 0, tuning: 1 },
-    { amp: createGuitarAmp(context, { gain: 10, presence: 3000 }), late: 0.007, tuning: 1.003 },
+    { amp: createGuitarAmp(context, { fuzz: 45, presence: 2400 }), late: 0, tuning: 1 },
+    { amp: createGuitarAmp(context, { fuzz: 35, presence: 3000 }), late: 0.007, tuning: 1.003 },
   ];
 
   guitarists.forEach(({ amp, late, tuning }, player) => {
     // The palm resting on the strings makes muted notes darker.
-    const palm = createFilter(context, "lowpass", 1100);
+    const palm = createFilter(context, "lowpass", 1800);
     palm.connect(amp);
 
     notes.forEach((note, index) => {
       for (const interval of powerChord) {
         addRecordedNote(context, note.muted ? palm : amp, {
           samples,
-          kind: "long",
           turn: index + player,
           frequency: note.frequency * interval * tuning,
           time: note.time + late,
@@ -103,11 +102,14 @@ function addRecordedGuitar(context, notes, samples) {
 
 // The bass plays the same riff one octave lower.
 function addRecordedBass(context, notes, samples) {
-  const amp = createAmp(context, { drive: 4, lowCut: 40, highCut: 2800, volume: 0.3 });
+  const amp = createAmp(context, { drive: 3, lowCut: 40, highCut: 1800, volume: 0.36 });
+  // Removes the click of the string against the frets before the amp makes it louder.
+  const softer = createFilter(context, "lowpass", 900);
+  softer.connect(amp);
+
   notes.forEach((note, index) => {
-    addRecordedNote(context, amp, {
+    addRecordedNote(context, softer, {
       samples,
-      kind: note.muted ? "short" : "long",
       turn: index,
       frequency: note.frequency / 2,
       time: note.time,
@@ -120,10 +122,10 @@ function addRecordedBass(context, notes, samples) {
 // "turn" chooses between the two recordings of the same note.
 // "diesQuickly" imitates a string that the palm stops from ringing.
 function addRecordedNote(context, output, options) {
-  const { samples, kind, turn, frequency, time, length, diesQuickly = false } = options;
+  const { samples, turn, frequency, time, length, diesQuickly = false } = options;
   const distance = (sample) => Math.abs(Math.log2(sample.frequency / frequency));
   const closest = samples.reduce((a, b) => (distance(b) < distance(a) ? b : a));
-  const recordings = closest[kind];
+  const { recordings } = closest;
 
   const player = context.createBufferSource();
   player.buffer = recordings[turn % recordings.length];
@@ -134,7 +136,7 @@ function addRecordedNote(context, output, options) {
   const loudness = context.createGain();
   if (diesQuickly) {
     loudness.gain.setValueAtTime(1.3, time);
-    loudness.gain.setTargetAtTime(0, time + 0.015, 0.045);
+    loudness.gain.setTargetAtTime(0, time + 0.015, 0.035);
   } else {
     loudness.gain.setValueAtTime(1, end - 0.03);
     loudness.gain.linearRampToValueAtTime(0, end);
@@ -163,22 +165,23 @@ function addGeneratedBass(context, notes) {
 }
 
 // A rock guitar amp. The order of the parts is the same as in a real one.
-function createGuitarAmp(context, { gain, presence }) {
+function createGuitarAmp(context, { fuzz, presence }) {
   const parts = [
-    // Before the distortion: less low end keeps chords clear, more middle makes them bite.
-    createFilter(context, "highpass", 130),
-    createFilter(context, "peaking", 800, 6),
-    createDistortion(context, gain),
-    // The speaker cabinet: a low thump, a dip in the middle, bite, and no fizz on top.
-    createFilter(context, "highpass", 85),
-    createFilter(context, "peaking", 130, 4),
-    createFilter(context, "peaking", 450, -4),
+    // Before the fuzz: low sounds would make it rattle, and more middle makes it sing.
+    createFilter(context, "highpass", 260),
+    createFilter(context, "highpass", 180),
+    createFilter(context, "peaking", 1000, 6),
+    createDistortion(context, fuzz),
+    // The speaker cabinet: some warmth, a small dip in the middle, bite, and a soft top.
+    createFilter(context, "highpass", 90),
+    createFilter(context, "peaking", 180, 2),
+    createFilter(context, "peaking", 450, -3),
     createFilter(context, "peaking", presence, 5),
-    createFilter(context, "lowpass", 4600),
-    createFilter(context, "lowpass", 5200),
+    createFilter(context, "lowpass", 5500),
+    createFilter(context, "lowpass", 6500),
   ];
   const volume = context.createGain();
-  volume.gain.value = 0.105;
+  volume.gain.value = 0.085;
 
   parts.reduce((from, to) => from.connect(to)).connect(volume).connect(context.destination);
   return parts[0];

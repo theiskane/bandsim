@@ -1,7 +1,7 @@
 // Loads real drum, bass and guitar recordings. If they cannot be loaded,
 // the game uses the sounds generated in audio.js and backing.js instead.
 
-const soundVersion = 12; // raise this when a sound file changes, so phones fetch the new one
+const soundVersion = 13; // raise this when a sound file changes, so phones fetch the new one
 
 // How many different recordings each drum has, and how loudly they play.
 const drumSampleInfo = {
@@ -31,36 +31,31 @@ async function loadDrumSamples() {
 }
 
 // Recorded notes. The notes between them are made by changing the speed a little.
-// Files are named by note, with "s" for sharp: "F#1" is in fs1-long-1.wav and so on.
+// Files are named by note, with "s" for sharp: "F#1" is in fs1-1.wav and fs1-2.wav.
 const bassNotes = ["E1", "F#1", "A1", "C2", "D#2"];
 const guitarNotes = ["E2", "F#2", "A2", "C3", "D#3", "F#3", "A3", "C4", "D#4"];
 const loadingLimit = 10000; // milliseconds before the game stops waiting for an instrument
 
-// Bass notes have long and short recordings.
 function loadBassSamples() {
-  return loadInstrument("bass", bassNotes, { long: "-long", short: "-short" });
+  return loadInstrument("bass", bassNotes);
 }
 
-// Guitar notes have only long recordings. backing.js mutes them when needed.
 function loadGuitarSamples() {
-  return loadInstrument("guitar", guitarNotes, { long: "" });
+  return loadInstrument("guitar", guitarNotes);
 }
 
 // Returns a promise of a list of notes, or of null if they did not load in time.
-// There are two recordings of everything, so repeated notes are not identical.
-function loadInstrument(instrument, notes, kinds) {
+// There are two recordings of each note, so repeated notes are not identical.
+function loadInstrument(instrument, notes) {
   const decoder = new OfflineAudioContext(1, 1, 44100);
 
   const loading = notes.map(async (note) => {
     const file = `sounds/${instrument}/${note.toLowerCase().replace("#", "s")}`;
-    const sample = { frequency: noteToFrequency(note) };
-    await Promise.all(Object.entries(kinds).map(async ([kind, ending]) => {
-      sample[kind] = await Promise.all([
-        loadSample(decoder, `${file}${ending}-1.wav`),
-        loadSample(decoder, `${file}${ending}-2.wav`),
-      ]);
-    }));
-    return sample;
+    const recordings = await Promise.all([
+      loadSample(decoder, `${file}-1.wav`),
+      loadSample(decoder, `${file}-2.wav`),
+    ]);
+    return { frequency: noteToFrequency(note), recordings };
   });
   const tooSlow = new Promise((_, reject) => {
     setTimeout(() => reject(new Error("loading took too long")), loadingLimit);
