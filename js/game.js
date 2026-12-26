@@ -27,7 +27,8 @@ startButton.addEventListener("click", () => {
   startScreen.hidden = true;
   drumKit.hidden = false;
   startSong(backing, endSong);
-  showCountIn();
+  measureLanes();
+  requestAnimationFrame(updateScreen);
 });
 
 function endSong() {
@@ -40,12 +41,20 @@ function endSong() {
   setTimeout(() => { startButton.disabled = false; }, 1000);
 }
 
-// Shows 1, 2, 3, 4 before the song. The number comes from the audio clock on
-// every screen refresh, so it cannot drift away from the music.
-function showCountIn() {
-  const beat = Math.floor((getSongTime() + countInSeconds) / secondsPerBeat) + 1;
+// Runs on every screen refresh while the song plays.
+// The time comes from the audio clock, so the picture cannot drift away from the music.
+function updateScreen(frameTime) {
+  if (drumKit.hidden) return; // the song has ended
+  const songTime = getSmoothSongTime(frameTime);
+  showCountIn(songTime);
+  drawNotes(songTime);
+  requestAnimationFrame(updateScreen);
+}
+
+// Shows 1, 2, 3, 4 before the song.
+function showCountIn(songTime) {
+  const beat = Math.floor((songTime + countInSeconds) / secondsPerBeat) + 1;
   countIn.textContent = beat >= 1 && beat <= song.beatsPerBar ? beat : "";
-  if (getSongTime() < 0) requestAnimationFrame(showCountIn);
 }
 
 for (const pad of document.querySelectorAll(".pad")) {

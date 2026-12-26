@@ -60,6 +60,7 @@ p {
 
 /* Four equal lanes side by side. The notes will fall along them later. */
 .drum-kit {
+  position: relative; /* the note canvas is placed on top of this */
   height: 100vh;
   height: 100dvh;
   padding: 8px 8px calc(8px + env(safe-area-inset-bottom)); /* avoid the iPhone's bottom bar */
@@ -111,5 +112,14 @@ p {
   place-items: center;
   font-size: 8rem;
   font-weight: 800;
+  pointer-events: none;
+}
+
+/* The drawing surface for falling notes. Taps go through it to the drums. */
+.note-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   pointer-events: none;
 }

@@ -16,6 +16,51 @@ const riffs = {
   ending:  "E2 - - - - - - -",
 };
 
+// Drum beats use the same 8 steps:  x  a hit   .  nothing
+const drumBeats = {
+  rockCrash: {
+    kick:  "x . . . x . . .",
+    snare: ". . x . . . x .",
+    crash: "x . . . . . . .",
+  },
+  rock: {
+    kick:  "x . . . x . . .",
+    snare: ". . x . . . x .",
+  },
+  fill: {
+    kick:  "x . . . . . . .",
+    snare: ". . x . x x x .",
+  },
+  verseA: {
+    kick:  "x . . . x . . .",
+    snare: ". . x . . . x .",
+    hihat: ". x . . . x . .",
+  },
+  verseB: {
+    kick:  "x . . . x . . .",
+    snare: ". . x . . . x .",
+    hihat: ". x . x . x . x",
+  },
+  chorusCrash: {
+    kick:  "x . . x x . . .",
+    snare: ". . x . . . x .",
+    crash: "x . . . . . . .",
+  },
+  chorus: {
+    kick:  "x . . x x . . .",
+    snare: ". . x . . . x .",
+    hihat: "x . . . . . . .",
+  },
+  chorusFill: {
+    kick:  "x . . x . . . .",
+    snare: ". . x . x . x x",
+  },
+  ending: {
+    kick:  "x . . . . . . .",
+    crash: "x . . . . . . .",
+  },
+};
+
 const song = {
   beatsPerMinute: 130,
   beatsPerBar: 4,
@@ -30,16 +75,27 @@ const song = {
     // Outro
     "introA", "introB", "introA", "ending",
   ],
+  // The drum beat for each bar above, in the same order
+  drumBars: [
+    // Intro
+    "rockCrash", "fill", "rock", "fill",
+    // Verse
+    "verseA", "verseA", "verseA", "verseB", "verseA", "verseA", "verseA", "verseB",
+    // Chorus
+    "chorusCrash", "chorus", "chorusCrash", "chorusFill", "chorusCrash", "chorus", "chorusCrash", "chorusFill",
+    // Outro
+    "rockCrash", "fill", "rock", "ending",
+  ],
 };
 
 const secondsPerBeat = 60 / song.beatsPerMinute;
+const secondsPerStep = secondsPerBeat / song.stepsPerBeat;
 const countInSeconds = song.beatsPerBar * secondsPerBeat; // four clicks before the song
 const songSeconds = song.bars.length * song.beatsPerBar * secondsPerBeat;
 
 // Turns the text riffs into a list of notes with exact times in seconds.
 // Time 0 is the first beat after the count-in.
 function createSongNotes() {
-  const secondsPerStep = secondsPerBeat / song.stepsPerBeat;
   const steps = song.bars.flatMap((name) => riffs[name].split(" "));
   const notes = [];
 
@@ -57,6 +113,23 @@ function createSongNotes() {
     });
   });
   return notes;
+}
+
+// Turns the text beats into a list of drum hits, for example { time: 0, drum: "kick" }.
+function createDrumNotes() {
+  const stepsPerBar = song.beatsPerBar * song.stepsPerBeat;
+  const notes = [];
+
+  song.drumBars.forEach((name, bar) => {
+    for (const [drum, pattern] of Object.entries(drumBeats[name])) {
+      pattern.split(" ").forEach((step, index) => {
+        if (step === "x") {
+          notes.push({ time: (bar * stepsPerBar + index) * secondsPerStep, drum });
+        }
+      });
+    }
+  });
+  return notes.sort((a, b) => a.time - b.time);
 }
 
 // "A4" is 440 Hz, and each semitone multiplies the pitch by the 12th root of 2.
