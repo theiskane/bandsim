@@ -32,4 +32,5 @@ Soittimia ja tarvikkeita voi päivittää. Niillä on humoristiset, aitoja merkk
 
 - Kerro ennen muutoksia, mitä aiot tehdä, ja odota käyttäjän hyväksyntää.
 - Tee yksi asia kerrallaan.
+- Päivitä jokaisessa julkaisussa `index.html`:n `?v=`-numerot sekä aloitusnäkymän versionumero ja aika (Suomen aikaa).
 - Selitä koodi lopuksi ja kerro, miten käyttäjä testaa sen.

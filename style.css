@@ -214,3 +214,10 @@ h2 {
   display: flex;
   justify-content: space-between;
 }
+
+/* Version and build time at the bottom of the start screen */
+.build-info {
+  margin-top: 32px;
+  font-size: 0.8125rem;
+  opacity: 0.6;
+}
