@@ -1,7 +1,7 @@
 // Loads real drum, bass and guitar recordings. If they cannot be loaded,
 // the game uses the sounds generated in audio.js and backing.js instead.
 
-const soundVersion = 13; // raise this when a sound file changes, so phones fetch the new one
+const soundVersion = 16; // raise this when a sound file changes, so phones fetch the new one
 
 // How many different recordings each drum has, and how loudly they play.
 const drumSampleInfo = {
@@ -9,6 +9,10 @@ const drumSampleInfo = {
   snare: { count: 3, volume: 1.1 },
   hihat: { count: 3, volume: 0.9 },
   crash: { count: 2, volume: 0.75 },
+  tomHigh: { file: "tom-high", count: 2, volume: 0.95 },
+  tomMid:  { file: "tom-mid",  count: 2, volume: 0.95 },
+  tomLow:  { file: "tom-low",  count: 2, volume: 1 },
+  roll:    { count: 1, volume: 0.6 }, // a cymbal roll that can repeat endlessly
 };
 
 const drumSamples = {};     // loaded recordings, for example drumSamples.kick[0]
@@ -18,10 +22,10 @@ async function loadDrumSamples() {
   // This context is only used for unpacking the files. It works before the first tap.
   const decoder = new OfflineAudioContext(1, 1, 44100);
 
-  for (const [drum, { count }] of Object.entries(drumSampleInfo)) {
+  for (const [drum, { count, file = drum }] of Object.entries(drumSampleInfo)) {
     const loading = [];
     for (let number = 1; number <= count; number++) {
-      loading.push(loadSample(decoder, `sounds/drums/${drum}-${number}.wav`));
+      loading.push(loadSample(decoder, `sounds/drums/${file}-${number}.wav`));
     }
     Promise.all(loading).then(
       (recordings) => { drumSamples[drum] = recordings; },

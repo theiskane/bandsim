@@ -176,10 +176,51 @@ const drumSounds = {
   crash(time) {
     playNoise(time, { above: 3500, volume: 0.5, duration: 1.6 });
   },
+  tomHigh(time) {
+    playTone(time, { type: "triangle", from: 230, to: 170, slide: 0.1, volume: 0.9, duration: 0.35 });
+  },
+  tomMid(time) {
+    playTone(time, { type: "triangle", from: 175, to: 130, slide: 0.1, volume: 0.9, duration: 0.4 });
+  },
+  tomLow(time) {
+    playTone(time, { type: "triangle", from: 135, to: 95, slide: 0.1, volume: 1, duration: 0.45 });
+  },
 };
 
 // Plays a drum now, or at an exact later moment on the audio clock.
 function playDrum(name, time = audioContext.currentTime) {
   if (drumSamples[name]) playDrumSample(name, time);
   else drumSounds[name](time);
+}
+
+// Starts a cymbal roll that continues until stop() is called.
+// setLevel(0) is quiet and dark, setLevel(1) loud and bright.
+function playRoll() {
+  const player = audioContext.createBufferSource();
+  player.buffer = drumSamples.roll ? drumSamples.roll[0] : noiseBuffer;
+  player.loop = true;
+
+  const brightness = audioContext.createBiquadFilter();
+  brightness.type = "lowpass";
+  const loudness = audioContext.createGain();
+  loudness.gain.value = 0;
+  player.connect(brightness).connect(loudness).connect(drumInput);
+  player.start();
+
+  // setTargetAtTime glides to the new value, so the sound does not crackle.
+  function setLevel(level) {
+    const now = audioContext.currentTime;
+    const volume = (0.12 + 0.88 * level ** 1.5) * drumSampleInfo.roll.volume;
+    loudness.gain.setTargetAtTime(volume, now, 0.03);
+    brightness.frequency.setTargetAtTime(2500 + 13000 * level, now, 0.03);
+  }
+
+  function stop() {
+    const now = audioContext.currentTime;
+    loudness.gain.setTargetAtTime(0, now, 0.12);
+    player.stop(now + 1);
+  }
+
+  setLevel(0);
+  return { setLevel, stop };
 }

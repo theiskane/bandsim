@@ -75,6 +75,10 @@ for (const pad of document.querySelectorAll(".pad")) {
   pad.addEventListener("pointerdown", (event) => {
     const drum = pad.dataset.drum;
     resumeAudio();
+    if (isPracticing) {
+      practicePad(event, drum);
+      return;
+    }
     playDrum(drum);
     pad.classList.add("hit");
 

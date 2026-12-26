@@ -221,3 +221,14 @@ h2 {
   font-size: 0.8125rem;
   opacity: 0.6;
 }
+
+/* Instructions at the top of the practice screen */
+.practice-bar {
+  position: absolute;
+  top: env(safe-area-inset-top);
+  left: 0;
+  right: 0;
+  padding: 16px;
+  background: var(--background);
+  text-align: center;
+}
