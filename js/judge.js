@@ -9,7 +9,8 @@ const hitGrades = [
 const missGrade = { name: "Huti", points: 0, color: "#ff8a8a" };
 const widestLimit = hitGrades[hitGrades.length - 1].limit;
 
-const partialGrade = hitGrades[hitGrades.length - 1]; // the best grade for an unfinished swipe
+const partialGrade = hitGrades[hitGrades.length - 1]; // the best grade for a half-done gesture
+const releaseLeniency = 2; // lifting a finger in time is harder, so its limits are twice as wide
 const swipeSeconds = 1; // a swipe must be finished this soon after its note
 
 let noteGrades = new Map();   // judged notes: note -> its grade
@@ -33,7 +34,8 @@ function findNote(drum, tapSongTime) {
   let smallestError = Infinity;
 
   for (const note of drumNotes) {
-    if (note.drum !== drum || noteGrades.has(note) || activeSwipes.has(note)) continue;
+    if (note.drum !== drum || note.type === "release") continue;
+    if (noteGrades.has(note) || activeSwipes.has(note)) continue;
     const error = Math.abs(tapSongTime - note.time);
     if (error < smallestError) {
       closest = note;
@@ -41,8 +43,21 @@ function findNote(drum, tapSongTime) {
     }
   }
 
-  const grade = hitGrades.find((candidate) => smallestError <= candidate.limit);
+  const grade = gradeTiming(smallestError);
   return grade ? { note: closest, grade } : null;
+}
+
+// Leniency 2 means twice as wide limits. Returns undefined if the error is too big.
+function gradeTiming(error, leniency = 1) {
+  return hitGrades.find((candidate) => error <= candidate.limit * leniency);
+}
+
+// Grades the end of a roll. The best grades also need the finger to be pulled up.
+function gradeRelease(release, liftSongTime, level) {
+  let grade = gradeTiming(Math.abs(liftSongTime - release.time), releaseLeniency) ?? missGrade;
+  if (level < crashLevel && grade.points > partialGrade.points) grade = partialGrade;
+  giveGrade(release, grade);
+  return grade;
 }
 
 function giveGrade(note, grade) {
@@ -73,10 +88,10 @@ function findLateSwipes(songTime) {
 
 // Marks the notes that were not played in time, and returns them.
 function collectMissedNotes(songTime) {
-  const missed = drumNotes.filter(
-    (note) =>
-      !noteGrades.has(note) && !activeSwipes.has(note) && songTime - note.time > widestLimit
-  );
+  const missed = drumNotes.filter((note) => {
+    const limit = note.type === "release" ? widestLimit * releaseLeniency : widestLimit;
+    return !noteGrades.has(note) && !activeSwipes.has(note) && songTime - note.time > limit;
+  });
   for (const note of missed) giveGrade(note, missGrade);
   return missed;
 }

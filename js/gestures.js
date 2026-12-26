@@ -14,17 +14,18 @@ window.addEventListener("pointermove", (event) => {
   activeGestures.get(event.pointerId)?.move(event);
 });
 
-window.addEventListener("pointerup", (event) => endGesture(event.pointerId, true));
-window.addEventListener("pointercancel", (event) => endGesture(event.pointerId, false));
+window.addEventListener("pointerup", (event) => endGesture(event.pointerId, event));
+window.addEventListener("pointercancel", (event) => endGesture(event.pointerId));
 
-// "wasLifted" is false if the phone or the game interrupted the gesture.
-function endGesture(pointerId, wasLifted) {
-  activeGestures.get(pointerId)?.end(wasLifted);
+// "liftEvent" is null if the phone or the game interrupted the gesture.
+function endGesture(pointerId, liftEvent = null) {
+  const gesture = activeGestures.get(pointerId);
   activeGestures.delete(pointerId);
+  gesture?.end(liftEvent);
 }
 
 function endAllGestures() {
-  for (const pointerId of [...activeGestures.keys()]) endGesture(pointerId, false);
+  for (const pointerId of [...activeGestures.keys()]) endGesture(pointerId);
 }
 
 // Starts a fill where the finger landed. Each new lane to the right plays the next tom.
@@ -56,21 +57,26 @@ function startFill(event, onFinish = () => {}) {
 }
 
 // Starts a cymbal roll. Its "level" goes from 0 (quiet) to 1 (loud) as the finger rises.
-function startRoll(event) {
+// onEnd(liftEvent, level) is called when the roll ends.
+function startRoll(event, onEnd = () => {}) {
   const startY = event.clientY;
+  // If the finger starts near the top, a shorter pull is enough.
+  const fullPull = Math.min(window.innerHeight * pullShare, startY * 0.8);
   const sound = playRoll();
   const roll = {
+    pointerId: event.pointerId,
     level: 0,
     isHeld: true,
     move(moveEvent) {
-      const pulled = (startY - moveEvent.clientY) / (window.innerHeight * pullShare);
+      const pulled = (startY - moveEvent.clientY) / fullPull;
       roll.level = Math.min(1, Math.max(0, pulled));
       sound.setLevel(roll.level);
     },
-    end(wasLifted) {
+    end(liftEvent) {
       roll.isHeld = false;
       sound.stop();
-      if (wasLifted && roll.level >= crashLevel) playDrum("crash");
+      if (liftEvent && roll.level >= crashLevel) playDrum("crash");
+      onEnd(liftEvent, roll.level);
     },
   };
 

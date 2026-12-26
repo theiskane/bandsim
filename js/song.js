@@ -16,7 +16,11 @@ const riffs = {
   ending:  "E2 - - - - - - -",
 };
 
-// Drum beats use the same 8 steps:  x  a hit   >  a swipe to the right   .  nothing
+// Drum beats use the same 8 steps:
+//   x  a hit                      >  a swipe to the right
+//   ^  the start of a cymbal roll -  keep rolling
+//   .  nothing
+// The finger lifts when the roll ends, and that plays a crash.
 const drumBeats = {
   rockCrash: {
     kick:  "x . . . x . . .",
@@ -55,9 +59,17 @@ const drumBeats = {
     kick:  "x . . . . . . .",
     snare: ". . x . > . . .",
   },
-  ending: {
+  // A roll through the whole bar. The crash comes on the first beat of the next bar.
+  roll: {
+    kick:  "x . x . x . x .",
+    crash: "^ - - - - - - -",
+  },
+  chorusAfterRoll: {
+    kick:  "x . . x x . . .",
+    snare: ". . x . . . x .",
+  },
+  endingAfterRoll: {
     kick:  "x . . . . . . .",
-    crash: "x . . . . . . .",
   },
 };
 
@@ -80,11 +92,11 @@ const song = {
     // Intro
     "rockCrash", "fill", "rock", "tomFill",
     // Verse
-    "verseA", "verseA", "verseA", "verseB", "verseA", "verseA", "verseA", "verseB",
+    "verseA", "verseA", "verseA", "verseB", "verseA", "verseA", "verseA", "roll",
     // Chorus
-    "chorusCrash", "chorus", "chorusCrash", "tomFill", "chorusCrash", "chorus", "chorusCrash", "tomFill",
+    "chorusAfterRoll", "chorus", "chorusCrash", "tomFill", "chorusCrash", "chorus", "chorusCrash", "tomFill",
     // Outro
-    "rockCrash", "tomFill", "rock", "ending",
+    "rockCrash", "tomFill", "roll", "endingAfterRoll",
   ],
 };
 
@@ -116,19 +128,31 @@ function createSongNotes() {
 }
 
 // The note type for each mark in the text beats.
-const noteTypes = { x: "tap", ">": "swipe" };
+const noteTypes = { x: "tap", ">": "swipe", "^": "roll" };
 
 // Turns the text beats into a list of notes, for example { time: 0, drum: "kick", type: "tap" }.
+// A roll becomes two notes: its start, and a "release" when the finger should lift.
 function createDrumNotes() {
   const stepsPerBar = song.beatsPerBar * song.stepsPerBeat;
   const notes = [];
 
   song.drumBars.forEach((name, bar) => {
     for (const [drum, pattern] of Object.entries(drumBeats[name])) {
-      pattern.split(" ").forEach((step, index) => {
+      const steps = pattern.split(" ");
+      steps.forEach((step, index) => {
         const type = noteTypes[step];
-        if (type) {
-          notes.push({ time: (bar * stepsPerBar + index) * secondsPerStep, drum, type });
+        if (!type) return;
+
+        const note = { time: (bar * stepsPerBar + index) * secondsPerStep, drum, type };
+        notes.push(note);
+        if (type === "roll") {
+          const stepCount = 1 + steps.filter((other) => other === "-").length;
+          note.release = {
+            time: note.time + stepCount * secondsPerStep,
+            drum,
+            type: "release",
+          };
+          notes.push(note.release);
         }
       });
     }

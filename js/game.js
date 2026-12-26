@@ -8,6 +8,7 @@ const countIn = document.getElementById("count-in");
 const scoreDisplay = document.getElementById("score");
 
 let songFill = null; // the swipe in progress during the song
+let songRoll = null; // the cymbal roll in progress: { note, gesture }
 let backing = null; // the finished recording of the guitar and bass
 
 // Prepare the sounds as soon as the page opens.
@@ -60,6 +61,8 @@ function updateScreen(frameTime) {
   showCountIn(songTime);
   for (const note of collectMissedNotes(songTime)) {
     showGrade(note.drum, missGrade, songTime);
+    // The finger was held too long, so the roll is stopped for the player.
+    if (songRoll?.note.release === note) endGesture(songRoll.gesture.pointerId);
   }
   for (const note of findLateSwipes(songTime)) endSwipe(note, false);
   drawNotes(songTime);
@@ -83,6 +86,15 @@ function endSwipe(note, isComplete) {
   if (grade) showGrade(note.drum, grade, getHeardSongTime(audioContext.currentTime));
 }
 
+function endSongRoll(note, liftEvent, level) {
+  songRoll = null;
+  if (noteGrades.has(note.release)) return; // held too long, already a miss
+
+  const now = getHeardSongTime(audioContext.currentTime);
+  const liftSongTime = liftEvent ? getHeardSongTime(getTapTime(liftEvent)) : -Infinity;
+  showGrade(note.drum, gradeRelease(note.release, liftSongTime, level), now);
+}
+
 for (const pad of document.querySelectorAll(".pad")) {
   // "pointerdown" fires the moment a finger lands. "click" would wait for it to lift.
   pad.addEventListener("pointerdown", (event) => {
@@ -92,11 +104,20 @@ for (const pad of document.querySelectorAll(".pad")) {
       practicePad(event, drum);
       return;
     }
-    pad.classList.add("hit");
-
     const tapSongTime = getHeardSongTime(getTapTime(event));
     const found = findNote(drum, tapSongTime);
 
+    if (found?.note.type === "roll") {
+      giveGrade(found.note, found.grade);
+      showGrade(drum, found.grade, tapSongTime);
+      const gesture = startRoll(event, (liftEvent, level) => {
+        endSongRoll(found.note, liftEvent, level);
+      });
+      songRoll = { note: found.note, gesture };
+      return;
+    }
+
+    pad.classList.add("hit");
     if (found?.note.type === "swipe") {
       beginSwipe(found.note, found.grade);
       songFill = startFill(event, (isComplete) => endSwipe(found.note, isComplete));

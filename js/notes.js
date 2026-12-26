@@ -52,10 +52,14 @@ function drawNotes(songTime) {
 
     // 0 seconds left = exactly on the line. Below the line the number is negative.
     const y = hitLineY * (1 - secondsLeft / fallSeconds);
-    const top = note.type === "swipe" ? y - 2 * getSwipeRise() : y;
-    if (top > canvasHeight + noteHeight) continue; // already gone
+    if (y - getExtraHeight(note) > canvasHeight + noteHeight) continue; // already gone
 
     const grade = noteGrades.get(note);
+    if (note.type === "release") continue; // drawn as a part of its roll
+    if (note.type === "roll") {
+      drawRoll(note, y, hitLineY);
+      continue;
+    }
     if (grade && grade !== missGrade) continue; // played, so it disappears
 
     if (note.type === "swipe") {
@@ -74,6 +78,67 @@ function drawNotes(songTime) {
   }
   drawGrades(songTime, hitLineY);
   pen.globalAlpha = 1;
+}
+
+// How far above its start a note reaches on the screen.
+function getExtraHeight(note) {
+  if (note.type === "swipe") return 2 * getSwipeRise();
+  if (note.type === "roll") return (note.release.time - note.time) * getFallSpeed();
+  return 0;
+}
+
+// Pixels per second.
+function getFallSpeed() {
+  return (canvasHeight * hitLinePosition) / fallSeconds;
+}
+
+// A cymbal roll is a wedge that grows wider, like the sound should grow louder.
+// White fills it as the finger is pulled up. The finger lifts at the block on top.
+function drawRoll(note, startY, hitLineY) {
+  const releaseGrade = noteGrades.get(note.release);
+  if (releaseGrade && releaseGrade !== missGrade) return; // finished, so it disappears
+
+  const isHeld = songRoll?.note === note;
+  const isMissed = noteGrades.get(note) === missGrade || releaseGrade === missGrade;
+  const { left, width, color } = lanes.crash;
+  const middle = left + width / 2;
+  const endY = startY - getExtraHeight(note);
+
+  function drawWedge(share) {
+    pen.beginPath();
+    pen.moveTo(middle - 10 * share, startY);
+    pen.lineTo(middle - (width / 2 - 8) * share, endY);
+    pen.lineTo(middle + (width / 2 - 8) * share, endY);
+    pen.lineTo(middle + 10 * share, startY);
+    pen.fill();
+  }
+
+  pen.save();
+  if (isHeld) {
+    // The part that has already been played is hidden below the hit line.
+    pen.beginPath();
+    pen.rect(left, 0, width, hitLineY);
+    pen.clip();
+  }
+  pen.globalAlpha = isMissed ? 0.15 : 0.5;
+  pen.fillStyle = color;
+  drawWedge(1);
+  if (isHeld) {
+    pen.globalAlpha = 0.9;
+    pen.fillStyle = "#f4f0fa";
+    drawWedge(songRoll.gesture.level);
+  }
+
+  pen.globalAlpha = isMissed ? 0.3 : 1;
+  pen.fillStyle = color;
+  if (!isHeld) pen.fillRect(left + 8, startY - noteHeight / 2, width - 16, noteHeight);
+  pen.fillRect(left + 8, endY - noteHeight / 2, width - 16, noteHeight);
+  pen.fillStyle = "#14111a";
+  pen.font = "700 14px system-ui, sans-serif";
+  pen.textAlign = "center";
+  pen.fillText("Irti!", middle, endY + 5);
+  if (!isHeld) pen.fillText("Pidä ▲", middle, startY + 5);
+  pen.restore();
 }
 
 // A slanted arrow from the snare lane to the crash lane. Its slope shows the speed:
@@ -114,7 +179,7 @@ function drawSwipeArrow(y, litParts, unlitAlpha) {
 // How much higher the arrow is in each new lane: the distance that notes fall
 // in the time between two toms.
 function getSwipeRise() {
-  return (canvasHeight * hitLinePosition / fallSeconds) * secondsPerStep;
+  return getFallSpeed() * secondsPerStep;
 }
 
 // An arrowhead. The direction is (1, 0) for right and (0, -1) for up.
