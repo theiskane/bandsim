@@ -100,7 +100,8 @@ p {
   transition: none; /* light up instantly */
 }
 
-.start-button:disabled {
+.start-button:disabled,
+.plain-button:disabled {
   opacity: 0.5;
 }
 
@@ -182,4 +183,34 @@ h2 {
   font-weight: 800;
   font-variant-numeric: tabular-nums; /* equally wide digits do not jump around */
   pointer-events: none;
+}
+
+.instructions {
+  margin: 24px 0 0;
+  padding-left: 24px;
+  text-align: left;
+  line-height: 1.7;
+}
+
+.result-score {
+  margin: 24px 0 4px;
+  color: var(--accent);
+  font-size: 2rem;
+  font-weight: 800;
+}
+
+.result-grades {
+  width: 100%;
+  max-width: 260px;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 1.125rem;
+  line-height: 1.8;
+}
+
+/* The grade's name on the left, its count on the right */
+.result-grades li {
+  display: flex;
+  justify-content: space-between;
 }

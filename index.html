@@ -5,12 +5,17 @@
   <!-- Use the phone's real width instead of a shrunken desktop page -->
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Bändisimulaattori</title>
-  <link rel="stylesheet" href="style.css?v=6">
+  <link rel="stylesheet" href="style.css?v=7">
 </head>
 <body>
   <main id="start-screen" class="start-screen">
     <h1>Bändisimulaattori</h1>
     <p id="start-message">Istu rumpujen taakse ja soita bändin mukana.</p>
+    <ol class="instructions">
+      <li>Nuotit putoavat kohti valkoista viivaa.</li>
+      <li>Napauta kaistaa, kun nuotti on viivalla.</li>
+      <li>Kaksi nuottia rinnakkain? Käytä kahta sormea.</li>
+    </ol>
     <button id="start-button" class="start-button" type="button" disabled>Viritetään…</button>
     <button id="calibrate-button" class="plain-button" type="button">Kalibroi viive</button>
     <p id="delay-info" class="small-text"></p>
@@ -22,6 +27,16 @@
     <button id="tap-area" class="tap-area" type="button">Napauta tähän</button>
     <button id="retry-button" class="start-button" type="button">Uudelleen</button>
     <button id="calibration-back-button" class="plain-button" type="button">Takaisin</button>
+  </main>
+
+  <main id="result-screen" class="start-screen" hidden>
+    <h2>Keikka ohi!</h2>
+    <p id="result-comment"></p>
+    <p id="result-score" class="result-score"></p>
+    <p id="result-hits"></p>
+    <ul id="result-grades" class="result-grades"></ul>
+    <button id="replay-button" class="start-button" type="button">Soita uudelleen</button>
+    <button id="home-button" class="plain-button" type="button">Alkuun</button>
   </main>
 
   <!-- data-drum tells the code which sound each pad plays -->
@@ -36,12 +51,13 @@
   </main>
 
   <!-- The number after "?v=" makes phones fetch new files after an update -->
-  <script src="js/song.js?v=6"></script>
-  <script src="js/backing.js?v=6"></script>
-  <script src="js/audio.js?v=6"></script>
-  <script src="js/judge.js?v=6"></script>
-  <script src="js/notes.js?v=6"></script>
-  <script src="js/calibration.js?v=6"></script>
-  <script src="js/game.js?v=6"></script>
+  <script src="js/song.js?v=7"></script>
+  <script src="js/backing.js?v=7"></script>
+  <script src="js/audio.js?v=7"></script>
+  <script src="js/judge.js?v=7"></script>
+  <script src="js/notes.js?v=7"></script>
+  <script src="js/calibration.js?v=7"></script>
+  <script src="js/results.js?v=7"></script>
+  <script src="js/game.js?v=7"></script>
 </body>
 </html>

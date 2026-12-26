@@ -22,30 +22,30 @@ renderBacking().then(
   }
 );
 
-startButton.addEventListener("click", () => {
+startButton.addEventListener("click", startGame);
+replayButton.addEventListener("click", startGame);
+
+homeButton.addEventListener("click", () => {
+  resultScreen.hidden = true;
+  startScreen.hidden = false;
+});
+
+function startGame() {
   startAudio();
   resumeAudio();
   startScreen.hidden = true;
+  resultScreen.hidden = true;
   drumKit.hidden = false;
-  startSong(backing, endSong);
   measureLanes();
   resetScore();
   clearGrades();
+  startSong(backing, endSong);
   requestAnimationFrame(updateScreen);
-});
+}
 
 function endSong() {
   drumKit.hidden = true;
-  startScreen.hidden = false;
-  startMessage.textContent = `Kiitos, yleisö villiintyi! Pisteet: ${score} / ${getMaxScore()}`;
-  startButton.textContent = "Soita uudelleen";
-  // A last drum hit must not press a button by accident.
-  startButton.disabled = true;
-  calibrateButton.disabled = true;
-  setTimeout(() => {
-    startButton.disabled = false;
-    calibrateButton.disabled = false;
-  }, 1000);
+  showResults();
 }
 
 // Runs on every screen refresh while the song plays.
