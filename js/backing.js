@@ -1,60 +1,218 @@
 // Plays the guitar and bass into memory before the game starts.
 // The phone then only has to play one finished recording, so it stays steady.
 
-const backingTailSeconds = 1.5; // lets the last chord fade out
+const sampleRate = 44100;
+const backingTailSeconds = 1.5; // silence after the last chord
+const barsPerPart = 4;          // the song is prepared in parts of this many bars
 
 // Returns a promise of a finished recording: count-in, song and tail.
-// Without bass recordings (null) the bass is generated like the guitar.
-function renderBacking(bassSamples) {
-  const sampleRate = 44100;
-  const seconds = countInSeconds + songSeconds + backingTailSeconds;
-  const context = new OfflineAudioContext(1, Math.ceil(seconds * sampleRate), sampleRate);
+// Small parts are prepared at the same time and then joined, which is much faster
+// than preparing the whole song at once.
+async function renderBacking([guitarSamples, bassSamples]) {
+  const secondsPerPart = barsPerPart * song.beatsPerBar * secondsPerBeat;
+  const partCount = Math.ceil(song.bars.length / barsPerPart);
+  const notes = createSongNotes();
 
-  const guitarAmp = createAmp(context, { drive: 6, lowCut: 100, highCut: 3800, volume: 0.22 });
-  const bassAmp = bassSamples
-    ? createAmp(context, { drive: 4, lowCut: 40, highCut: 2800, volume: 0.3 })
-    : createAmp(context, { drive: 2, lowCut: 35, highCut: 900, volume: 0.4 });
+  const parts = [{ start: 0, recording: renderCountIn() }];
+  for (let part = 0; part < partCount; part++) {
+    // The small margin avoids rounding errors when a note is exactly on the border.
+    const from = part * secondsPerPart - 0.001;
+    const partNotes = notes
+      .filter((note) => note.time >= from && note.time < from + secondsPerPart)
+      .map((note) => ({ ...note, time: note.time - part * secondsPerPart }));
+    parts.push({
+      start: countInSeconds + part * secondsPerPart,
+      recording: renderPart(partNotes, secondsPerPart, guitarSamples, bassSamples),
+    });
+  }
+  return joinParts(parts, countInSeconds + songSeconds + backingTailSeconds);
+}
 
+function renderCountIn() {
+  const context = createPartContext(countInSeconds);
   for (let beat = 0; beat < song.beatsPerBar; beat++) {
     addClick(context, context.destination, beat * secondsPerBeat);
   }
-
-  createSongNotes().forEach((note, index) => {
-    const time = countInSeconds + note.time;
-    // A power chord is the root, the fifth (1.5 times the pitch) and the octave.
-    for (const interval of [1, 1.5, 2]) {
-      addString(context, guitarAmp, note, time, note.frequency * interval);
-    }
-    // The bass plays the same riff one octave lower.
-    const bassFrequency = note.frequency / 2;
-    if (bassSamples) {
-      addBassSample(context, bassAmp, note, time, bassFrequency, bassSamples, index);
-    } else {
-      addString(context, bassAmp, note, time, bassFrequency);
-    }
-  });
   return context.startRendering();
 }
 
-// Distortion squashes the sound, and the filters act like a speaker cabinet.
+// An instrument without recordings (null) is generated with simple tones instead.
+function renderPart(notes, seconds, guitarSamples, bassSamples) {
+  const context = createPartContext(seconds + 0.1); // room for the last echo of the amp
+
+  if (guitarSamples) addRecordedGuitar(context, notes, guitarSamples);
+  else addGeneratedGuitar(context, notes);
+
+  if (bassSamples) addRecordedBass(context, notes, bassSamples);
+  else addGeneratedBass(context, notes);
+
+  return context.startRendering();
+}
+
+function createPartContext(seconds) {
+  return new OfflineAudioContext(1, Math.ceil(seconds * sampleRate), sampleRate);
+}
+
+// Adds every part to one long recording, starting at the part's own time.
+async function joinParts(parts, seconds) {
+  const length = Math.ceil(seconds * sampleRate);
+  const joined = new AudioBuffer({ length, sampleRate, numberOfChannels: 1 });
+  const joinedSamples = joined.getChannelData(0);
+
+  for (const { start, recording } of parts) {
+    const partSamples = (await recording).getChannelData(0);
+    const offset = Math.round(start * sampleRate);
+    for (let i = 0; i < partSamples.length && offset + i < length; i++) {
+      joinedSamples[offset + i] += partSamples[i];
+    }
+  }
+  return joined;
+}
+
+// A power chord is the root, the fifth (1.5 times the pitch) and the octave.
+const powerChord = [1, 1.5, 2];
+
+// Two guitarists play the same riff through their own amps, like on rock records.
+// The second one is a few milliseconds late and very slightly out of tune.
+function addRecordedGuitar(context, notes, samples) {
+  const guitarists = [
+    { amp: createGuitarAmp(context, { gain: 14, presence: 2400 }), late: 0, tuning: 1 },
+    { amp: createGuitarAmp(context, { gain: 10, presence: 3000 }), late: 0.007, tuning: 1.003 },
+  ];
+
+  guitarists.forEach(({ amp, late, tuning }, player) => {
+    // The palm resting on the strings makes muted notes darker.
+    const palm = createFilter(context, "lowpass", 1100);
+    palm.connect(amp);
+
+    notes.forEach((note, index) => {
+      for (const interval of powerChord) {
+        addRecordedNote(context, note.muted ? palm : amp, {
+          samples,
+          kind: "long",
+          turn: index + player,
+          frequency: note.frequency * interval * tuning,
+          time: note.time + late,
+          length: note.duration * (note.muted ? 0.75 : 0.95) - late,
+          diesQuickly: note.muted,
+        });
+      }
+    });
+  });
+}
+
+// The bass plays the same riff one octave lower.
+function addRecordedBass(context, notes, samples) {
+  const amp = createAmp(context, { drive: 4, lowCut: 40, highCut: 2800, volume: 0.3 });
+  notes.forEach((note, index) => {
+    addRecordedNote(context, amp, {
+      samples,
+      kind: note.muted ? "short" : "long",
+      turn: index,
+      frequency: note.frequency / 2,
+      time: note.time,
+      length: note.duration * (note.muted ? 0.7 : 0.95),
+    });
+  });
+}
+
+// Plays the closest recording slightly faster or slower to reach the right pitch.
+// "turn" chooses between the two recordings of the same note.
+// "diesQuickly" imitates a string that the palm stops from ringing.
+function addRecordedNote(context, output, options) {
+  const { samples, kind, turn, frequency, time, length, diesQuickly = false } = options;
+  const distance = (sample) => Math.abs(Math.log2(sample.frequency / frequency));
+  const closest = samples.reduce((a, b) => (distance(b) < distance(a) ? b : a));
+  const recordings = closest[kind];
+
+  const player = context.createBufferSource();
+  player.buffer = recordings[turn % recordings.length];
+  player.playbackRate.value = frequency / closest.frequency;
+
+  // A finger stops the string at the end of the note.
+  const end = time + length;
+  const loudness = context.createGain();
+  if (diesQuickly) {
+    loudness.gain.setValueAtTime(1.3, time);
+    loudness.gain.setTargetAtTime(0, time + 0.015, 0.045);
+  } else {
+    loudness.gain.setValueAtTime(1, end - 0.03);
+    loudness.gain.linearRampToValueAtTime(0, end);
+  }
+
+  player.connect(loudness).connect(output);
+  player.start(time);
+  player.stop(end);
+}
+
+// The backup sounds: simple tones instead of recordings.
+function addGeneratedGuitar(context, notes) {
+  const amp = createAmp(context, { drive: 6, lowCut: 100, highCut: 3800, volume: 0.22 });
+  for (const note of notes) {
+    for (const interval of powerChord) {
+      addString(context, amp, note, note.time, note.frequency * interval);
+    }
+  }
+}
+
+function addGeneratedBass(context, notes) {
+  const amp = createAmp(context, { drive: 2, lowCut: 35, highCut: 900, volume: 0.4 });
+  for (const note of notes) {
+    addString(context, amp, note, note.time, note.frequency / 2);
+  }
+}
+
+// A rock guitar amp. The order of the parts is the same as in a real one.
+function createGuitarAmp(context, { gain, presence }) {
+  const parts = [
+    // Before the distortion: less low end keeps chords clear, more middle makes them bite.
+    createFilter(context, "highpass", 130),
+    createFilter(context, "peaking", 800, 6),
+    createDistortion(context, gain),
+    // The speaker cabinet: a low thump, a dip in the middle, bite, and no fizz on top.
+    createFilter(context, "highpass", 85),
+    createFilter(context, "peaking", 130, 4),
+    createFilter(context, "peaking", 450, -4),
+    createFilter(context, "peaking", presence, 5),
+    createFilter(context, "lowpass", 4600),
+    createFilter(context, "lowpass", 5200),
+  ];
+  const volume = context.createGain();
+  volume.gain.value = 0.105;
+
+  parts.reduce((from, to) => from.connect(to)).connect(volume).connect(context.destination);
+  return parts[0];
+}
+
+// A simple amp for the bass and the generated sounds.
 function createAmp(context, { drive, lowCut, highCut, volume }) {
-  const distortion = context.createWaveShaper();
-  distortion.curve = Float32Array.from({ length: 2049 }, (_, i) => Math.tanh(drive * (i / 1024 - 1)));
-  distortion.oversample = "2x";
-
-  const highpass = context.createBiquadFilter();
-  highpass.type = "highpass";
-  highpass.frequency.value = lowCut;
-
-  const lowpass = context.createBiquadFilter();
-  lowpass.type = "lowpass";
-  lowpass.frequency.value = highCut;
-
+  const distortion = createDistortion(context, drive);
   const output = context.createGain();
   output.gain.value = volume;
 
-  distortion.connect(highpass).connect(lowpass).connect(output).connect(context.destination);
+  distortion
+    .connect(createFilter(context, "highpass", lowCut))
+    .connect(createFilter(context, "lowpass", highCut))
+    .connect(output)
+    .connect(context.destination);
   return distortion;
+}
+
+// Distortion squashes loud parts of the sound. A bigger drive squashes more.
+function createDistortion(context, drive) {
+  const distortion = context.createWaveShaper();
+  distortion.curve = Float32Array.from({ length: 4097 }, (_, i) => Math.tanh(drive * (i / 2048 - 1)));
+  distortion.oversample = "4x";
+  return distortion;
+}
+
+// Boost is only used by "peaking" filters: decibels added around the frequency.
+function createFilter(context, type, frequency, boost = 0) {
+  const filter = context.createBiquadFilter();
+  filter.type = type;
+  filter.frequency.value = frequency;
+  filter.gain.value = boost;
+  return filter;
 }
 
 // One vibrating string. Muted notes are cut short, like with the palm on the strings.
@@ -73,28 +231,6 @@ function addString(context, amp, note, time, frequency) {
   string.connect(loudness).connect(amp);
   string.start(time);
   string.stop(time + length);
-}
-
-// One recorded bass note. The closest recording is played slightly faster or slower
-// to reach the right pitch, and the two recordings of each note take turns.
-function addBassSample(context, amp, note, time, frequency, bassSamples, index) {
-  const distance = (sample) => Math.abs(Math.log2(sample.frequency / frequency));
-  const closest = bassSamples.reduce((a, b) => (distance(b) < distance(a) ? b : a));
-  const recordings = note.muted ? closest.short : closest.long;
-
-  const player = context.createBufferSource();
-  player.buffer = recordings[index % recordings.length];
-  player.playbackRate.value = frequency / closest.frequency;
-
-  // A finger stops the string at the end of the note.
-  const end = time + note.duration * (note.muted ? 0.7 : 0.95);
-  const loudness = context.createGain();
-  loudness.gain.setValueAtTime(1, end - 0.03);
-  loudness.gain.linearRampToValueAtTime(0, end);
-
-  player.connect(loudness).connect(amp);
-  player.start(time);
-  player.stop(end);
 }
 
 // A drumstick click for the count-in and the calibration.
