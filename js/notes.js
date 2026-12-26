@@ -52,16 +52,16 @@ function drawNotes(songTime) {
 
     // 0 seconds left = exactly on the line. Below the line the number is negative.
     const y = hitLineY * (1 - secondsLeft / fallSeconds);
-    if (y > canvasHeight + noteHeight && !activeSwipes.has(note)) continue; // already gone
+    const top = note.type === "swipe" ? y - 2 * getSwipeRise() : y;
+    if (top > canvasHeight + noteHeight) continue; // already gone
 
     const grade = noteGrades.get(note);
     if (grade && grade !== missGrade) continue; // played, so it disappears
 
     if (note.type === "swipe") {
-      // While the finger is swiping, the arrow waits on the hit line.
-      const isActive = activeSwipes.has(note);
-      const isMissed = grade === missGrade;
-      drawSwipeArrow(isActive ? hitLineY : y, isActive ? songFill.step : 0, isMissed ? 0.3 : 0.75);
+      // While the finger is swiping, it should follow the point where the arrow
+      // crosses the hit line.
+      drawSwipeArrow(y, activeSwipes.has(note) ? songFill.step : 0, grade === missGrade ? 0.3 : 1);
       continue;
     }
 
@@ -76,20 +76,45 @@ function drawNotes(songTime) {
   pen.globalAlpha = 1;
 }
 
-// An arrow from the snare lane to the crash lane. Each played tom lights up one part.
-function drawSwipeArrow(y, litParts, unlitAlpha = 0.35) {
-  const parts = [lanes.snare, lanes.hihat, lanes.crash];
+// A slanted arrow from the snare lane to the crash lane. Its slope shows the speed:
+// each lane's part reaches the hit line exactly when its tom should play.
+// "y" is the height of the arrow's start. Each played tom lights up one part.
+function drawSwipeArrow(y, litParts, unlitAlpha) {
+  const rise = getSwipeRise();
+  const points = [lanes.snare, lanes.hihat, lanes.crash].map((lane, index) => ({
+    x: lane.left + lane.width / 2,
+    y: y - index * rise,
+  }));
+  const [start, , tip] = points;
+  const length = Math.hypot(tip.x - start.x, tip.y - start.y);
 
-  parts.forEach((lane, index) => {
-    const isLast = index === parts.length - 1;
+  function choosePart(index) {
     const isLit = index < litParts;
     pen.globalAlpha = isLit ? 1 : unlitAlpha;
-    pen.fillStyle = isLit ? "#f4f0fa" : lanes.snare.color;
-    // The parts reach over the gaps between lanes, so the arrow looks like one piece.
-    pen.fillRect(lane.left, y - 12, isLast ? lane.width - 30 : parts[index + 1].left - lane.left, 24);
-    if (isLast) drawTriangle(lane.left + lane.width - 30, y, 1, 0);
-  });
+    pen.fillStyle = pen.strokeStyle = isLit ? "#f4f0fa" : lanes.snare.color;
+  }
+
+  pen.lineWidth = 16;
+  pen.lineCap = "butt";
+  for (let index = 1; index < points.length; index++) {
+    choosePart(index);
+    pen.beginPath();
+    pen.moveTo(points[index - 1].x, points[index - 1].y);
+    pen.lineTo(points[index].x, points[index].y);
+    pen.stroke();
+  }
+  drawTriangle(tip.x, tip.y, (tip.x - start.x) / length, (tip.y - start.y) / length);
+
+  // The start looks like a normal snare note: this is where the finger lands.
+  choosePart(0);
+  pen.fillRect(lanes.snare.left + 8, y - noteHeight / 2, lanes.snare.width - 16, noteHeight);
   pen.globalAlpha = 1;
+}
+
+// How much higher the arrow is in each new lane: the distance that notes fall
+// in the time between two toms.
+function getSwipeRise() {
+  return (canvasHeight * hitLinePosition / fallSeconds) * secondsPerStep;
 }
 
 // An arrowhead. The direction is (1, 0) for right and (0, -1) for up.

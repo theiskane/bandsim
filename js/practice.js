@@ -42,7 +42,7 @@ function practicePad(event, drum) {
 function updatePractice() {
   if (!isPracticing) return;
   pen.clearRect(0, 0, canvasWidth, canvasHeight);
-  drawSwipeArrow(canvasHeight * 0.42, practiceFill ? practiceFill.step : 0);
+  drawSwipeArrow(canvasHeight * 0.55, practiceFill ? practiceFill.step : 0, 0.45);
   drawPracticeRoll();
   requestAnimationFrame(updatePractice);
 }

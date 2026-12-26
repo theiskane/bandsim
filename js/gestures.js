@@ -2,6 +2,7 @@
 // down while pulling it up plays a growing cymbal roll.
 
 const fillDrums = ["tomHigh", "tomMid", "tomLow"]; // one for each lane of the swipe
+const tomPoint = 0.35; // a tom plays when the finger is this far into its lane, near the middle
 const pullShare = 0.35; // pulling this share of the screen height gives the loudest roll
 const crashLevel = 0.5; // a roll that is at least this loud ends in a crash
 
@@ -30,15 +31,14 @@ function endAllGestures() {
 // Returns the gesture: "step" tells how many toms have been played.
 // onFinish(isComplete) is called once: at the last tom, or if the finger lifts before it.
 function startFill(event, onFinish = () => {}) {
-  const firstLane = getLaneNumber(event.clientX);
   const fill = {
     step: 0,
     move(moveEvent) {
       if (fill.step === fillDrums.length) return; // already complete
-      const wantedStep = getLaneNumber(moveEvent.clientX) - firstLane + 1;
+      const wantedStep = getFillStep(moveEvent.clientX);
       let time = audioContext.currentTime;
       // A fast finger can jump over a lane. Its tom is still played, slightly before the next.
-      while (fill.step < Math.min(wantedStep, fillDrums.length)) {
+      while (fill.step < wantedStep) {
         playDrum(fillDrums[fill.step], time);
         fill.step++;
         time += 0.05;
@@ -78,9 +78,8 @@ function startRoll(event) {
   return roll;
 }
 
-// The lanes from left to right are 0, 1, 2 and 3.
-function getLaneNumber(clientX) {
-  const laneCount = Object.keys(lanes).length;
-  const lane = Math.floor((clientX / window.innerWidth) * laneCount);
-  return Math.min(laneCount - 1, Math.max(0, lane));
+// How many toms should have been played when the finger is at this point.
+function getFillStep(x) {
+  const nextLanes = [lanes.hihat, lanes.crash];
+  return 1 + nextLanes.filter((lane) => x >= lane.left + lane.width * tomPoint).length;
 }
