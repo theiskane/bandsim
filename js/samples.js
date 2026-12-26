@@ -6,8 +6,8 @@ const soundVersion = 13; // raise this when a sound file changes, so phones fetc
 // How many different recordings each drum has, and how loudly they play.
 const drumSampleInfo = {
   kick:  { count: 3, volume: 1.15 },
-  snare: { count: 3, volume: 0.85 },
-  hihat: { count: 3, volume: 0.7 },
+  snare: { count: 3, volume: 1.1 },
+  hihat: { count: 3, volume: 0.9 },
   crash: { count: 2, volume: 0.75 },
 };
 
@@ -87,7 +87,7 @@ function playDrumSample(drum, time) {
   const volume = audioContext.createGain();
   volume.gain.value = drumSampleInfo[drum].volume * randomBetween(0.9, 1);
 
-  player.connect(volume).connect(masterVolume);
+  player.connect(volume).connect(drumInput);
   player.start(time);
 }
 

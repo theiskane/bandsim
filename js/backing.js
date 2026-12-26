@@ -2,6 +2,7 @@
 // The phone then only has to play one finished recording, so it stays steady.
 
 const sampleRate = 44100;
+const channelCount = 2;         // stereo: left and right
 const backingTailSeconds = 1.5; // silence after the last chord
 const barsPerPart = 4;          // the song is prepared in parts of this many bars
 
@@ -50,20 +51,23 @@ function renderPart(notes, seconds, guitarSamples, bassSamples) {
 }
 
 function createPartContext(seconds) {
-  return new OfflineAudioContext(1, Math.ceil(seconds * sampleRate), sampleRate);
+  return new OfflineAudioContext(channelCount, Math.ceil(seconds * sampleRate), sampleRate);
 }
 
 // Adds every part to one long recording, starting at the part's own time.
 async function joinParts(parts, seconds) {
   const length = Math.ceil(seconds * sampleRate);
-  const joined = new AudioBuffer({ length, sampleRate, numberOfChannels: 1 });
-  const joinedSamples = joined.getChannelData(0);
+  const joined = new AudioBuffer({ length, sampleRate, numberOfChannels: channelCount });
 
   for (const { start, recording } of parts) {
-    const partSamples = (await recording).getChannelData(0);
+    const part = await recording;
     const offset = Math.round(start * sampleRate);
-    for (let i = 0; i < partSamples.length && offset + i < length; i++) {
-      joinedSamples[offset + i] += partSamples[i];
+    for (let channel = 0; channel < channelCount; channel++) {
+      const partSamples = part.getChannelData(channel);
+      const joinedSamples = joined.getChannelData(channel);
+      for (let i = 0; i < partSamples.length && offset + i < length; i++) {
+        joinedSamples[offset + i] += partSamples[i];
+      }
     }
   }
   return joined;
@@ -72,12 +76,13 @@ async function joinParts(parts, seconds) {
 // A power chord is the root, the fifth (1.5 times the pitch) and the octave.
 const powerChord = [1, 1.5, 2];
 
-// Two guitarists play the same riff through their own amps, like on rock records.
+// Two guitarists play the same riff through their own amps, like on rock records:
+// one on the left and one on the right.
 // The second one is a few milliseconds late and very slightly out of tune.
 function addRecordedGuitar(context, notes, samples) {
   const guitarists = [
-    { amp: createGuitarAmp(context, { fuzz: 45, presence: 2400 }), late: 0, tuning: 1 },
-    { amp: createGuitarAmp(context, { fuzz: 35, presence: 3000 }), late: 0.007, tuning: 1.003 },
+    { amp: createGuitarAmp(context, { fuzz: 45, presence: 2400, side: -0.75 }), late: 0, tuning: 1 },
+    { amp: createGuitarAmp(context, { fuzz: 35, presence: 3000, side: 0.75 }), late: 0.007, tuning: 1.003 },
   ];
 
   guitarists.forEach(({ amp, late, tuning }, player) => {
@@ -165,7 +170,8 @@ function addGeneratedBass(context, notes) {
 }
 
 // A rock guitar amp. The order of the parts is the same as in a real one.
-function createGuitarAmp(context, { fuzz, presence }) {
+// Side: -1 is the left ear, 0 the middle and 1 the right ear.
+function createGuitarAmp(context, { fuzz, presence, side }) {
   const parts = [
     // Before the fuzz: low sounds would make it rattle, and more middle makes it sing.
     createFilter(context, "highpass", 260),
@@ -181,9 +187,15 @@ function createGuitarAmp(context, { fuzz, presence }) {
     createFilter(context, "lowpass", 6500),
   ];
   const volume = context.createGain();
-  volume.gain.value = 0.085;
+  volume.gain.value = 0.115;
+  const position = context.createStereoPanner();
+  position.pan.value = side;
 
-  parts.reduce((from, to) => from.connect(to)).connect(volume).connect(context.destination);
+  parts
+    .reduce((from, to) => from.connect(to))
+    .connect(volume)
+    .connect(position)
+    .connect(context.destination);
   return parts[0];
 }
 

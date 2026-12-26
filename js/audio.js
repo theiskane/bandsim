@@ -3,8 +3,17 @@
 
 let audioContext = null; // the browser's sound engine, which also has the exact clock
 let masterVolume = null; // every sound passes through this volume control
+let backingInput = null; // the guitars and bass go in here
+let drumInput = null;    // the player's drums go in here
 let noiseBuffer = null;  // one second of random noise, shared by several drums
 let songStartTime = 0;   // the moment on the audio clock when the song's first beat plays
+
+// The mixing desk: how loud each group is, and how much of it echoes in the room.
+const mix = {
+  master:  0.5, // leaves room for several drums at once
+  backing: { volume: 0.85, room: 0.25 },
+  drums:   { volume: 1,    room: 0.6 },
+};
 
 // Must be called from a tap: phones block sound until the player touches the page.
 function startAudio() {
@@ -14,11 +23,63 @@ function startAudio() {
   if (navigator.audioSession) navigator.audioSession.type = "playback";
 
   audioContext = new AudioContext({ latencyHint: "interactive" });
-  masterVolume = audioContext.createGain();
-  masterVolume.gain.value = 0.5; // leaves room for several drums at once
-  masterVolume.connect(audioContext.destination);
+  createMixer(audioContext);
   noiseBuffer = createNoise(audioContext);
   resumeAudio();
+}
+
+// Connects the band: groups -> master volume -> speaker, and a little through the room.
+function createMixer(context) {
+  masterVolume = context.createGain();
+  masterVolume.gain.value = mix.master;
+  masterVolume.connect(context.destination);
+
+  const room = createRoom(context);
+  backingInput = createGroup(context, mix.backing, room);
+  drumInput = createGroup(context, mix.drums, room);
+}
+
+// The direct sound is not delayed at all. Only the echo goes through the room.
+function createGroup(context, { volume, room: roomAmount }, room) {
+  const group = context.createGain();
+  group.gain.value = volume;
+  group.connect(masterVolume);
+
+  const roomSend = context.createGain();
+  roomSend.gain.value = roomAmount;
+  group.connect(roomSend).connect(room);
+  return group;
+}
+
+// A small rehearsal room. Its echo is random noise that dies away in half a second,
+// different in each ear, which is close to how a real room answers to a clap.
+function createRoom(context) {
+  const seconds = 0.5;
+  const firstEchoSeconds = 0.012; // the walls are a few meters away
+  const length = Math.ceil(seconds * context.sampleRate);
+  const echo = context.createBuffer(2, length, context.sampleRate);
+
+  for (let channel = 0; channel < 2; channel++) {
+    const samples = echo.getChannelData(channel);
+    for (let i = Math.ceil(firstEchoSeconds * context.sampleRate); i < length; i++) {
+      const time = i / context.sampleRate;
+      samples[i] = (Math.random() * 2 - 1) * Math.exp(-time / 0.09);
+    }
+  }
+
+  const room = context.createConvolver();
+  room.buffer = echo;
+
+  // Low sounds would turn the echo muddy, and very high ones would make it hiss.
+  const lowCut = context.createBiquadFilter();
+  lowCut.type = "highpass";
+  lowCut.frequency.value = 250;
+  const highCut = context.createBiquadFilter();
+  highCut.type = "lowpass";
+  highCut.frequency.value = 5000;
+
+  lowCut.connect(highCut).connect(room).connect(masterVolume);
+  return lowCut;
 }
 
 // The phone may pause sound, for example during a call. This wakes it up again.
@@ -39,7 +100,7 @@ function startSong(recording, onEnded) {
 
   const player = audioContext.createBufferSource();
   player.buffer = recording;
-  player.connect(masterVolume);
+  player.connect(backingInput);
   player.onended = onEnded;
   player.start(startTime);
 }
@@ -70,7 +131,7 @@ function createFade(time, volume, duration) {
   const fade = audioContext.createGain();
   fade.gain.setValueAtTime(volume, time);
   fade.gain.exponentialRampToValueAtTime(0.001, time + duration);
-  fade.connect(masterVolume);
+  fade.connect(drumInput);
   return fade;
 }
 
