@@ -5,6 +5,7 @@ const startButton = document.getElementById("start-button");
 const startMessage = document.getElementById("start-message");
 const drumKit = document.getElementById("drum-kit");
 const countIn = document.getElementById("count-in");
+const scoreDisplay = document.getElementById("score");
 
 let backing = null; // the finished recording of the guitar and bass
 
@@ -28,13 +29,15 @@ startButton.addEventListener("click", () => {
   drumKit.hidden = false;
   startSong(backing, endSong);
   measureLanes();
+  resetScore();
+  clearGrades();
   requestAnimationFrame(updateScreen);
 });
 
 function endSong() {
   drumKit.hidden = true;
   startScreen.hidden = false;
-  startMessage.textContent = "Kiitos, yleisö villiintyi!";
+  startMessage.textContent = `Kiitos, yleisö villiintyi! Pisteet: ${score} / ${getMaxScore()}`;
   startButton.textContent = "Soita uudelleen";
   // A last drum hit must not press a button by accident.
   startButton.disabled = true;
@@ -52,7 +55,11 @@ function updateScreen(frameTime) {
   // The player hears everything a little late, so the picture waits just as long.
   const songTime = getSmoothSongTime(frameTime) - delaySeconds;
   showCountIn(songTime);
+  for (const note of collectMissedNotes(songTime)) {
+    showGrade(note.drum, missGrade, songTime);
+  }
   drawNotes(songTime);
+  scoreDisplay.textContent = score;
   requestAnimationFrame(updateScreen);
 }
 
@@ -64,10 +71,16 @@ function showCountIn(songTime) {
 
 for (const pad of document.querySelectorAll(".pad")) {
   // "pointerdown" fires the moment a finger lands. "click" would wait for it to lift.
-  pad.addEventListener("pointerdown", () => {
+  pad.addEventListener("pointerdown", (event) => {
+    const drum = pad.dataset.drum;
     resumeAudio();
-    playDrum(pad.dataset.drum);
+    playDrum(drum);
     pad.classList.add("hit");
+
+    // The calibrated delay is removed, so a tap on the heard beat is a perfect one.
+    const tapSongTime = getTapTime(event) - songStartTime - delaySeconds;
+    const grade = judgeTap(drum, tapSongTime);
+    if (grade) showGrade(drum, grade, tapSongTime);
   });
 
   // Stop glowing when the finger lifts, slides away or is interrupted.

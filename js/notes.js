@@ -1,14 +1,16 @@
-// Draws the hit line and the falling drum notes.
+// Draws the hit line, the falling drum notes and the grade of each hit.
 
 const fallSeconds = 1.6;      // how long a note is visible before its hit. Smaller = faster
 const hitLinePosition = 0.8;  // height of the hit line: 0 is the top of the screen, 1 the bottom
 const noteHeight = 22;
+const gradeSeconds = 0.6;     // how long a grade such as "Hyvä" stays visible
 
 const noteCanvas = document.getElementById("note-canvas");
 const pen = noteCanvas.getContext("2d");
 const drumNotes = createDrumNotes();
 
 let lanes = {}; // the place and color of each drum's lane, for example lanes.kick.left
+let shownGrades = {}; // the latest grade in each lane, for example shownGrades.kick
 let canvasWidth = 0;
 let canvasHeight = 0;
 
@@ -52,14 +54,49 @@ function drawNotes(songTime) {
     const y = hitLineY * (1 - secondsLeft / fallSeconds);
     if (y > canvasHeight + noteHeight) continue; // already gone
 
+    const grade = noteGrades.get(note);
+    if (grade && grade !== missGrade) continue; // played, so it disappears
+
     const lane = lanes[note.drum];
-    pen.globalAlpha = secondsLeft < 0 ? 0.3 : 1; // fade notes that have passed the line
+    pen.globalAlpha = grade === missGrade ? 0.3 : 1; // fade missed notes
     pen.fillStyle = lane.color;
     pen.beginPath();
     pen.rect(lane.left + 8, y - noteHeight / 2, lane.width - 16, noteHeight);
     pen.fill();
   }
+  drawGrades(songTime, hitLineY);
   pen.globalAlpha = 1;
+}
+
+function showGrade(drum, grade, songTime) {
+  shownGrades[drum] = { grade, time: songTime };
+}
+
+function clearGrades() {
+  shownGrades = {};
+}
+
+// Writes each lane's latest grade above the hit line. It rises and fades away.
+function drawGrades(songTime, hitLineY) {
+  pen.font = "700 14px system-ui, sans-serif";
+  pen.textAlign = "center";
+
+  for (const [drum, { grade, time }] of Object.entries(shownGrades)) {
+    const age = Math.max(0, (songTime - time) / gradeSeconds); // 0 = new, 1 = gone
+    if (age >= 1) continue;
+
+    const lane = lanes[drum];
+    const x = lane.left + lane.width / 2;
+    const y = hitLineY - 24 - age * 20;
+    pen.globalAlpha = 1 - age;
+    // A dark edge keeps the text readable on top of a note.
+    pen.strokeStyle = "#14111a";
+    pen.lineWidth = 5;
+    pen.lineJoin = "round";
+    pen.strokeText(grade.name, x, y, lane.width - 4);
+    pen.fillStyle = grade.color;
+    pen.fillText(grade.name, x, y, lane.width - 4);
+  }
 }
 
 // On some phones the audio clock moves in small jumps, which would make the notes shake.

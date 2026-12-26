@@ -168,3 +168,18 @@ h2 {
   background: var(--accent);
   color: var(--background);
 }
+
+/* The score at the top of the screen, on a dark label so notes do not hide it */
+.score {
+  position: absolute;
+  top: calc(16px + env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 4px 16px;
+  border-radius: 12px;
+  background: var(--background);
+  font-size: 1.5rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums; /* equally wide digits do not jump around */
+  pointer-events: none;
+}
