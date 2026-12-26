@@ -98,3 +98,18 @@ p {
   color: var(--background);
   transition: none; /* light up instantly */
 }
+
+.start-button:disabled {
+  opacity: 0.5;
+}
+
+/* The big count-in number on top of the lanes. Taps go through it to the drums. */
+.count-in {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 8rem;
+  font-weight: 800;
+  pointer-events: none;
+}

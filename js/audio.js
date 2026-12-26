@@ -1,8 +1,10 @@
-// Creates every drum sound with code. No audio files are needed.
+// The sound engine: the exact clock, the song playback and the drum sounds.
+// Every sound is created with code. No audio files are needed.
 
 let audioContext = null; // the browser's sound engine, which also has the exact clock
 let masterVolume = null; // every sound passes through this volume control
 let noiseBuffer = null;  // one second of random noise, shared by several drums
+let songStartTime = 0;   // the moment on the audio clock when the song's first beat plays
 
 // Must be called from a tap: phones block sound until the player touches the page.
 function startAudio() {
@@ -21,9 +23,30 @@ function startAudio() {
 
 // The phone may pause sound, for example during a call. This wakes it up again.
 function resumeAudio() {
-  if (audioContext && audioContext.state !== "running") {
-    audioContext.resume().catch(() => {}); // if refused, the next tap tries again
-  }
+  // If the phone refuses, the next tap tries again.
+  if (audioContext) audioContext.resume().catch(() => {});
+}
+
+// Stops the audio clock, so the song waits exactly where it was.
+function pauseAudio() {
+  if (audioContext) audioContext.suspend().catch(() => {});
+}
+
+// Starts the finished recording from its count-in.
+function startSong(recording, onEnded) {
+  const startTime = audioContext.currentTime + 0.3; // a short moment to get ready
+  songStartTime = startTime + countInSeconds;
+
+  const player = audioContext.createBufferSource();
+  player.buffer = recording;
+  player.connect(masterVolume);
+  player.onended = onEnded;
+  player.start(startTime);
+}
+
+// Seconds since the song's first beat. Negative during the count-in.
+function getSongTime() {
+  return audioContext.currentTime - songStartTime;
 }
 
 function createNoise(context) {

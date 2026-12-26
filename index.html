@@ -5,13 +5,13 @@
   <!-- Use the phone's real width instead of a shrunken desktop page -->
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Bändisimulaattori</title>
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
   <main id="start-screen" class="start-screen">
     <h1>Bändisimulaattori</h1>
-    <p>Istu rumpujen taakse ja kokeile settiä.</p>
-    <button id="start-button" class="start-button" type="button">Aloita</button>
+    <p id="start-message">Istu rumpujen taakse ja soita bändin mukana.</p>
+    <button id="start-button" class="start-button" type="button" disabled>Viritetään…</button>
   </main>
 
   <!-- data-drum tells the code which sound each pad plays -->
@@ -20,9 +20,13 @@
     <button class="pad" type="button" data-drum="snare">Virveli</button>
     <button class="pad" type="button" data-drum="hihat">Hi-hat</button>
     <button class="pad" type="button" data-drum="crash">Crash</button>
+    <div id="count-in" class="count-in"></div>
   </main>
 
-  <script src="js/audio.js"></script>
-  <script src="js/game.js"></script>
+  <!-- The number after "?v=" makes phones fetch new files after an update -->
+  <script src="js/song.js?v=3"></script>
+  <script src="js/backing.js?v=3"></script>
+  <script src="js/audio.js?v=3"></script>
+  <script src="js/game.js?v=3"></script>
 </body>
 </html>
