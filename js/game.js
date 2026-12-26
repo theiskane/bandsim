@@ -11,7 +11,7 @@ let backing = null; // the finished recording of the guitar and bass
 
 // Prepare the sounds as soon as the page opens.
 loadDrumSamples();
-renderBacking().then(
+loadBassSamples().then(renderBacking).then(
   (recording) => {
     backing = recording;
     startButton.textContent = "Aloita";

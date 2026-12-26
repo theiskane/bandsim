@@ -1,5 +1,7 @@
-// Loads real drum recordings. Until they have loaded, or if loading fails,
-// the drums use the generated sounds in audio.js instead.
+// Loads real drum and bass recordings. If they cannot be loaded,
+// the game uses the sounds generated in audio.js and backing.js instead.
+
+const soundVersion = 11; // raise this when a sound file changes, so phones fetch the new one
 
 // How many different recordings each drum has, and how loudly they play.
 const drumSampleInfo = {
@@ -19,7 +21,7 @@ async function loadDrumSamples() {
   for (const [drum, { count }] of Object.entries(drumSampleInfo)) {
     const loading = [];
     for (let number = 1; number <= count; number++) {
-      loading.push(loadSample(decoder, `sounds/drums/${drum}-${number}.wav?v=10`));
+      loading.push(loadSample(decoder, `sounds/drums/${drum}-${number}.wav`));
     }
     Promise.all(loading).then(
       (recordings) => { drumSamples[drum] = recordings; },
@@ -28,8 +30,39 @@ async function loadDrumSamples() {
   }
 }
 
+// Recorded bass notes. The notes between them are made by changing the speed a little.
+const bassSampleInfo = [
+  { file: "e1",  note: "E1" },
+  { file: "fs1", note: "F#1" },
+  { file: "a1",  note: "A1" },
+  { file: "c2",  note: "C2" },
+  { file: "ds2", note: "D#2" },
+];
+const bassLoadingLimit = 8000; // milliseconds before the game stops waiting for the bass
+
+// Returns a promise of the bass notes, or of null if they did not load in time.
+// Each note has two long and two short recordings.
+function loadBassSamples() {
+  const decoder = new OfflineAudioContext(1, 1, 44100);
+  const load = (name) => loadSample(decoder, `sounds/bass/${name}.wav`);
+
+  const loading = bassSampleInfo.map(async ({ file, note }) => ({
+    frequency: noteToFrequency(note),
+    long: await Promise.all([load(`${file}-long-1`), load(`${file}-long-2`)]),
+    short: await Promise.all([load(`${file}-short-1`), load(`${file}-short-2`)]),
+  }));
+  const tooSlow = new Promise((_, reject) => {
+    setTimeout(() => reject(new Error("loading took too long")), bassLoadingLimit);
+  });
+
+  return Promise.race([Promise.all(loading), tooSlow]).catch((error) => {
+    console.warn("Using the generated bass sound:", error.message);
+    return null;
+  });
+}
+
 async function loadSample(decoder, url) {
-  const response = await fetch(url);
+  const response = await fetch(`${url}?v=${soundVersion}`);
   if (!response.ok) throw new Error(`${url}: ${response.status}`);
   return decoder.decodeAudioData(await response.arrayBuffer());
 }
