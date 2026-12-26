@@ -28,11 +28,13 @@ function endAllGestures() {
 
 // Starts a fill where the finger landed. Each new lane to the right plays the next tom.
 // Returns the gesture: "step" tells how many toms have been played.
-function startFill(event) {
+// onFinish(isComplete) is called once: at the last tom, or if the finger lifts before it.
+function startFill(event, onFinish = () => {}) {
   const firstLane = getLaneNumber(event.clientX);
   const fill = {
     step: 0,
     move(moveEvent) {
+      if (fill.step === fillDrums.length) return; // already complete
       const wantedStep = getLaneNumber(moveEvent.clientX) - firstLane + 1;
       let time = audioContext.currentTime;
       // A fast finger can jump over a lane. Its tom is still played, slightly before the next.
@@ -41,8 +43,11 @@ function startFill(event) {
         fill.step++;
         time += 0.05;
       }
+      if (fill.step === fillDrums.length) onFinish(true);
     },
-    end() {},
+    end() {
+      if (fill.step < fillDrums.length) onFinish(false);
+    },
   };
 
   fill.move(event); // the first tom plays immediately

@@ -42,24 +42,9 @@ function practicePad(event, drum) {
 function updatePractice() {
   if (!isPracticing) return;
   pen.clearRect(0, 0, canvasWidth, canvasHeight);
-  drawPracticeSwipe();
+  drawSwipeArrow(canvasHeight * 0.42, practiceFill ? practiceFill.step : 0);
   drawPracticeRoll();
   requestAnimationFrame(updatePractice);
-}
-
-// An arrow from the snare lane to the crash lane. Each played tom lights up one part.
-function drawPracticeSwipe() {
-  const y = canvasHeight * 0.42;
-  const parts = [lanes.snare, lanes.hihat, lanes.crash];
-
-  parts.forEach((lane, index) => {
-    const isLast = index === parts.length - 1;
-    pen.globalAlpha = practiceFill && index < practiceFill.step ? 1 : 0.35;
-    pen.fillStyle = lanes.snare.color;
-    pen.fillRect(lane.left, y - 12, lane.width - (isLast ? 30 : 0), 24);
-    if (isLast) drawTriangle(lane.left + lane.width - 32, y, 1, 0);
-  });
-  pen.globalAlpha = 1;
 }
 
 // A bar that fills upwards as the finger is pulled up.
@@ -75,14 +60,4 @@ function drawPracticeRoll() {
   pen.globalAlpha = 1;
   pen.fillRect(left + width / 2 - 14, bottom - height * level, 28, height * level);
   drawTriangle(left + width / 2, bottom - height + 2, 0, -1);
-}
-
-// An arrowhead. The direction is (1, 0) for right and (0, -1) for up.
-function drawTriangle(x, y, directionX, directionY) {
-  const size = 26;
-  pen.beginPath();
-  pen.moveTo(x + directionX * size, y + directionY * size);
-  pen.lineTo(x - directionY * size, y + directionX * size);
-  pen.lineTo(x + directionY * size, y - directionX * size);
-  pen.fill();
 }

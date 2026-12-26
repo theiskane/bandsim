@@ -7,6 +7,7 @@ const drumKit = document.getElementById("drum-kit");
 const countIn = document.getElementById("count-in");
 const scoreDisplay = document.getElementById("score");
 
+let songFill = null; // the swipe in progress during the song
 let backing = null; // the finished recording of the guitar and bass
 
 // Prepare the sounds as soon as the page opens.
@@ -45,6 +46,7 @@ function startGame() {
 }
 
 function endSong() {
+  endAllGestures();
   drumKit.hidden = true;
   showResults();
 }
@@ -59,6 +61,7 @@ function updateScreen(frameTime) {
   for (const note of collectMissedNotes(songTime)) {
     showGrade(note.drum, missGrade, songTime);
   }
+  for (const note of findLateSwipes(songTime)) endSwipe(note, false);
   drawNotes(songTime);
   scoreDisplay.textContent = score;
   requestAnimationFrame(updateScreen);
@@ -70,6 +73,16 @@ function showCountIn(songTime) {
   countIn.textContent = beat >= 1 && beat <= song.beatsPerBar ? beat : "";
 }
 
+// The calibrated delay is removed, so a tap on the heard beat is a perfect one.
+function getHeardSongTime(audioTime) {
+  return audioTime - songStartTime - delaySeconds;
+}
+
+function endSwipe(note, isComplete) {
+  const grade = finishSwipe(note, isComplete);
+  if (grade) showGrade(note.drum, grade, getHeardSongTime(audioContext.currentTime));
+}
+
 for (const pad of document.querySelectorAll(".pad")) {
   // "pointerdown" fires the moment a finger lands. "click" would wait for it to lift.
   pad.addEventListener("pointerdown", (event) => {
@@ -79,13 +92,21 @@ for (const pad of document.querySelectorAll(".pad")) {
       practicePad(event, drum);
       return;
     }
-    playDrum(drum);
     pad.classList.add("hit");
 
-    // The calibrated delay is removed, so a tap on the heard beat is a perfect one.
-    const tapSongTime = getTapTime(event) - songStartTime - delaySeconds;
-    const grade = judgeTap(drum, tapSongTime);
-    if (grade) showGrade(drum, grade, tapSongTime);
+    const tapSongTime = getHeardSongTime(getTapTime(event));
+    const found = findNote(drum, tapSongTime);
+
+    if (found?.note.type === "swipe") {
+      beginSwipe(found.note, found.grade);
+      songFill = startFill(event, (isComplete) => endSwipe(found.note, isComplete));
+      return;
+    }
+    playDrum(drum);
+    if (found) {
+      giveGrade(found.note, found.grade);
+      showGrade(drum, found.grade, tapSongTime);
+    }
   });
 
   // Stop glowing when the finger lifts, slides away or is interrupted.

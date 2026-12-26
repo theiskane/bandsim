@@ -52,10 +52,18 @@ function drawNotes(songTime) {
 
     // 0 seconds left = exactly on the line. Below the line the number is negative.
     const y = hitLineY * (1 - secondsLeft / fallSeconds);
-    if (y > canvasHeight + noteHeight) continue; // already gone
+    if (y > canvasHeight + noteHeight && !activeSwipes.has(note)) continue; // already gone
 
     const grade = noteGrades.get(note);
     if (grade && grade !== missGrade) continue; // played, so it disappears
+
+    if (note.type === "swipe") {
+      // While the finger is swiping, the arrow waits on the hit line.
+      const isActive = activeSwipes.has(note);
+      const isMissed = grade === missGrade;
+      drawSwipeArrow(isActive ? hitLineY : y, isActive ? songFill.step : 0, isMissed ? 0.3 : 0.75);
+      continue;
+    }
 
     const lane = lanes[note.drum];
     pen.globalAlpha = grade === missGrade ? 0.3 : 1; // fade missed notes
@@ -66,6 +74,32 @@ function drawNotes(songTime) {
   }
   drawGrades(songTime, hitLineY);
   pen.globalAlpha = 1;
+}
+
+// An arrow from the snare lane to the crash lane. Each played tom lights up one part.
+function drawSwipeArrow(y, litParts, unlitAlpha = 0.35) {
+  const parts = [lanes.snare, lanes.hihat, lanes.crash];
+
+  parts.forEach((lane, index) => {
+    const isLast = index === parts.length - 1;
+    const isLit = index < litParts;
+    pen.globalAlpha = isLit ? 1 : unlitAlpha;
+    pen.fillStyle = isLit ? "#f4f0fa" : lanes.snare.color;
+    // The parts reach over the gaps between lanes, so the arrow looks like one piece.
+    pen.fillRect(lane.left, y - 12, isLast ? lane.width - 30 : parts[index + 1].left - lane.left, 24);
+    if (isLast) drawTriangle(lane.left + lane.width - 30, y, 1, 0);
+  });
+  pen.globalAlpha = 1;
+}
+
+// An arrowhead. The direction is (1, 0) for right and (0, -1) for up.
+function drawTriangle(x, y, directionX, directionY) {
+  const size = 26;
+  pen.beginPath();
+  pen.moveTo(x + directionX * size, y + directionY * size);
+  pen.lineTo(x - directionY * size, y + directionX * size);
+  pen.lineTo(x + directionY * size, y - directionX * size);
+  pen.fill();
 }
 
 function showGrade(drum, grade, songTime) {

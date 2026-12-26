@@ -16,7 +16,7 @@ const riffs = {
   ending:  "E2 - - - - - - -",
 };
 
-// Drum beats use the same 8 steps:  x  a hit   .  nothing
+// Drum beats use the same 8 steps:  x  a hit   >  a swipe to the right   .  nothing
 const drumBeats = {
   rockCrash: {
     kick:  "x . . . x . . .",
@@ -51,9 +51,9 @@ const drumBeats = {
     snare: ". . x . . . x .",
     hihat: "x . . . . . . .",
   },
-  chorusFill: {
-    kick:  "x . . x . . . .",
-    snare: ". . x . x . x x",
+  tomFill: {
+    kick:  "x . . . . . . .",
+    snare: ". . x . > . . .",
   },
   ending: {
     kick:  "x . . . . . . .",
@@ -78,13 +78,13 @@ const song = {
   // The drum beat for each bar above, in the same order
   drumBars: [
     // Intro
-    "rockCrash", "fill", "rock", "fill",
+    "rockCrash", "fill", "rock", "tomFill",
     // Verse
     "verseA", "verseA", "verseA", "verseB", "verseA", "verseA", "verseA", "verseB",
     // Chorus
-    "chorusCrash", "chorus", "chorusCrash", "chorusFill", "chorusCrash", "chorus", "chorusCrash", "chorusFill",
+    "chorusCrash", "chorus", "chorusCrash", "tomFill", "chorusCrash", "chorus", "chorusCrash", "tomFill",
     // Outro
-    "rockCrash", "fill", "rock", "ending",
+    "rockCrash", "tomFill", "rock", "ending",
   ],
 };
 
@@ -115,7 +115,10 @@ function createSongNotes() {
   return notes;
 }
 
-// Turns the text beats into a list of drum hits, for example { time: 0, drum: "kick" }.
+// The note type for each mark in the text beats.
+const noteTypes = { x: "tap", ">": "swipe" };
+
+// Turns the text beats into a list of notes, for example { time: 0, drum: "kick", type: "tap" }.
 function createDrumNotes() {
   const stepsPerBar = song.beatsPerBar * song.stepsPerBeat;
   const notes = [];
@@ -123,8 +126,9 @@ function createDrumNotes() {
   song.drumBars.forEach((name, bar) => {
     for (const [drum, pattern] of Object.entries(drumBeats[name])) {
       pattern.split(" ").forEach((step, index) => {
-        if (step === "x") {
-          notes.push({ time: (bar * stepsPerBar + index) * secondsPerStep, drum });
+        const type = noteTypes[step];
+        if (type) {
+          notes.push({ time: (bar * stepsPerBar + index) * secondsPerStep, drum, type });
         }
       });
     }

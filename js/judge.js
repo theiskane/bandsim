@@ -9,11 +9,16 @@ const hitGrades = [
 const missGrade = { name: "Huti", points: 0, color: "#ff8a8a" };
 const widestLimit = hitGrades[hitGrades.length - 1].limit;
 
-let noteGrades = new Map(); // judged notes: note -> its grade
+const partialGrade = hitGrades[hitGrades.length - 1]; // the best grade for an unfinished swipe
+const swipeSeconds = 1; // a swipe must be finished this soon after its note
+
+let noteGrades = new Map();   // judged notes: note -> its grade
+let activeSwipes = new Map(); // swipes in progress: note -> the grade of their start
 let score = 0;
 
 function resetScore() {
   noteGrades = new Map();
+  activeSwipes = new Map();
   score = 0;
 }
 
@@ -21,14 +26,14 @@ function getMaxScore() {
   return drumNotes.length * hitGrades[0].points;
 }
 
-// Finds the closest unplayed note of this drum and grades the tap.
+// Finds the closest unplayed note of this drum and grades the timing of the tap.
 // Returns null when there is no note nearby: extra hits are free fun.
-function judgeTap(drum, tapSongTime) {
+function findNote(drum, tapSongTime) {
   let closest = null;
   let smallestError = Infinity;
 
   for (const note of drumNotes) {
-    if (note.drum !== drum || noteGrades.has(note)) continue;
+    if (note.drum !== drum || noteGrades.has(note) || activeSwipes.has(note)) continue;
     const error = Math.abs(tapSongTime - note.time);
     if (error < smallestError) {
       closest = note;
@@ -37,18 +42,41 @@ function judgeTap(drum, tapSongTime) {
   }
 
   const grade = hitGrades.find((candidate) => smallestError <= candidate.limit);
-  if (!grade) return null;
+  return grade ? { note: closest, grade } : null;
+}
 
-  noteGrades.set(closest, grade);
+function giveGrade(note, grade) {
+  noteGrades.set(note, grade);
   score += grade.points;
+}
+
+// A swipe gets its grade only when it ends, but the timing is taken from its start.
+function beginSwipe(note, startGrade) {
+  activeSwipes.set(note, startGrade);
+}
+
+// Returns the final grade, or null if the swipe already had one.
+function finishSwipe(note, isComplete) {
+  const startGrade = activeSwipes.get(note);
+  if (!startGrade) return null;
+
+  const grade = isComplete ? startGrade : partialGrade;
+  activeSwipes.delete(note);
+  giveGrade(note, grade);
   return grade;
+}
+
+// Finds the swipes that were started but not finished in time.
+function findLateSwipes(songTime) {
+  return [...activeSwipes.keys()].filter((note) => songTime - note.time > swipeSeconds);
 }
 
 // Marks the notes that were not played in time, and returns them.
 function collectMissedNotes(songTime) {
   const missed = drumNotes.filter(
-    (note) => !noteGrades.has(note) && songTime - note.time > widestLimit
+    (note) =>
+      !noteGrades.has(note) && !activeSwipes.has(note) && songTime - note.time > widestLimit
   );
-  for (const note of missed) noteGrades.set(note, missGrade);
+  for (const note of missed) giveGrade(note, missGrade);
   return missed;
 }
