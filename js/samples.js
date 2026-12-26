@@ -5,7 +5,7 @@
 const drumSampleInfo = {
   kick:  { count: 3, volume: 1 },
   snare: { count: 3, volume: 0.85 },
-  hihat: { count: 3, volume: 0.5 },
+  hihat: { count: 3, volume: 0.7 },
   crash: { count: 2, volume: 0.6 },
 };
 
@@ -19,7 +19,7 @@ async function loadDrumSamples() {
   for (const [drum, { count }] of Object.entries(drumSampleInfo)) {
     const loading = [];
     for (let number = 1; number <= count; number++) {
-      loading.push(loadSample(decoder, `sounds/drums/${drum}-${number}.wav`));
+      loading.push(loadSample(decoder, `sounds/drums/${drum}-${number}.wav?v=9`));
     }
     Promise.all(loading).then(
       (recordings) => { drumSamples[drum] = recordings; },
