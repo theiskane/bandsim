@@ -1,0 +1,42 @@
+/* Colors used across the game, defined once so they are easy to change */
+:root {
+  --background: #14111a;
+  --text: #f4f0fa;
+  --accent: #ff5a36;
+}
+
+/* Count padding as part of an element's size */
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--background);
+  color: var(--text);
+  font-family: system-ui, sans-serif;
+}
+
+/* Fill the screen and center the content */
+.start-screen {
+  min-height: 100vh;  /* fallback for older browsers */
+  min-height: 100dvh; /* adapts to the phone browser's toolbars */
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+}
+
+h1 {
+  margin: 0 0 12px;
+  color: var(--accent);
+  font-size: clamp(1.75rem, 9vw, 3.5rem); /* scales with screen width */
+}
+
+p {
+  margin: 0;
+  font-size: 1.125rem;
+  line-height: 1.5;
+}
