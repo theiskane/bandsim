@@ -9,7 +9,8 @@ const scoreDisplay = document.getElementById("score");
 
 let backing = null; // the finished recording of the guitar and bass
 
-// Prepare the song as soon as the page opens.
+// Prepare the sounds as soon as the page opens.
+loadDrumSamples();
 renderBacking().then(
   (recording) => {
     backing = recording;

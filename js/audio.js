@@ -1,5 +1,5 @@
 // The sound engine: the exact clock, the song playback and the drum sounds.
-// Every sound is created with code. No audio files are needed.
+// The drums created with code here are a backup for the recordings in samples.js.
 
 let audioContext = null; // the browser's sound engine, which also has the exact clock
 let masterVolume = null; // every sound passes through this volume control
@@ -119,5 +119,6 @@ const drumSounds = {
 
 // Plays a drum now, or at an exact later moment on the audio clock.
 function playDrum(name, time = audioContext.currentTime) {
-  drumSounds[name](time);
+  if (drumSamples[name]) playDrumSample(name, time);
+  else drumSounds[name](time);
 }
