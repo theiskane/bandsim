@@ -8,9 +8,21 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <main class="start-screen">
+  <main id="start-screen" class="start-screen">
     <h1>Bändisimulaattori</h1>
-    <p>Bändi virittelee vielä soittimiaan. Peli tulee pian!</p>
+    <p>Istu rumpujen taakse ja kokeile settiä.</p>
+    <button id="start-button" class="start-button" type="button">Aloita</button>
   </main>
+
+  <!-- data-drum tells the code which sound each pad plays -->
+  <main id="drum-kit" class="drum-kit" hidden>
+    <button class="pad" type="button" data-drum="kick">Basso</button>
+    <button class="pad" type="button" data-drum="snare">Virveli</button>
+    <button class="pad" type="button" data-drum="hihat">Hi-hat</button>
+    <button class="pad" type="button" data-drum="crash">Crash</button>
+  </main>
+
+  <script src="js/audio.js"></script>
+  <script src="js/game.js"></script>
 </body>
 </html>

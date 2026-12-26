@@ -1,0 +1,93 @@
+// Creates every drum sound with code. No audio files are needed.
+
+let audioContext = null; // the browser's sound engine, which also has the exact clock
+let masterVolume = null; // every sound passes through this volume control
+let noiseBuffer = null;  // one second of random noise, shared by several drums
+
+// Must be called from a tap: phones block sound until the player touches the page.
+function startAudio() {
+  if (audioContext) return;
+
+  // Newer iPhones: play sound even when the silent mode is on.
+  if (navigator.audioSession) navigator.audioSession.type = "playback";
+
+  audioContext = new AudioContext({ latencyHint: "interactive" });
+  masterVolume = audioContext.createGain();
+  masterVolume.gain.value = 0.5; // leaves room for several drums at once
+  masterVolume.connect(audioContext.destination);
+  noiseBuffer = createNoise(audioContext);
+  resumeAudio();
+}
+
+// The phone may pause sound, for example during a call. This wakes it up again.
+function resumeAudio() {
+  if (audioContext && audioContext.state !== "running") {
+    audioContext.resume().catch(() => {}); // if refused, the next tap tries again
+  }
+}
+
+function createNoise(context) {
+  const buffer = context.createBuffer(1, context.sampleRate, context.sampleRate);
+  const samples = buffer.getChannelData(0);
+  for (let i = 0; i < samples.length; i++) {
+    samples[i] = Math.random() * 2 - 1;
+  }
+  return buffer;
+}
+
+// A volume control that starts loud and fades out, like a struck drum.
+function createFade(time, volume, duration) {
+  const fade = audioContext.createGain();
+  fade.gain.setValueAtTime(volume, time);
+  fade.gain.exponentialRampToValueAtTime(0.001, time + duration);
+  fade.connect(masterVolume);
+  return fade;
+}
+
+// A tone that slides from one pitch to another: the body of a drum.
+function playTone(time, { type, from, to, slide, volume, duration }) {
+  const tone = audioContext.createOscillator();
+  tone.type = type;
+  tone.frequency.setValueAtTime(from, time);
+  tone.frequency.exponentialRampToValueAtTime(to, time + slide);
+  tone.connect(createFade(time, volume, duration));
+  tone.start(time);
+  tone.stop(time + duration);
+}
+
+// Noise without its low part: the rattle of a snare or the hiss of a cymbal.
+function playNoise(time, { above, volume, duration }) {
+  const noise = audioContext.createBufferSource();
+  noise.buffer = noiseBuffer;
+  noise.loop = true;
+  const filter = audioContext.createBiquadFilter();
+  filter.type = "highpass";
+  filter.frequency.value = above;
+  noise.connect(filter);
+  filter.connect(createFade(time, volume, duration));
+  noise.start(time);
+  noise.stop(time + duration);
+}
+
+// The recipe for each drum. Change the numbers to change the sound.
+const drumSounds = {
+  kick(time) {
+    playTone(time, { type: "sine", from: 170, to: 50, slide: 0.12, volume: 1, duration: 0.4 });
+    playTone(time, { type: "triangle", from: 900, to: 120, slide: 0.03, volume: 0.4, duration: 0.05 });
+  },
+  snare(time) {
+    playTone(time, { type: "triangle", from: 240, to: 170, slide: 0.05, volume: 0.5, duration: 0.15 });
+    playNoise(time, { above: 1500, volume: 0.6, duration: 0.2 });
+  },
+  hihat(time) {
+    playNoise(time, { above: 7000, volume: 0.45, duration: 0.07 });
+  },
+  crash(time) {
+    playNoise(time, { above: 3500, volume: 0.5, duration: 1.6 });
+  },
+};
+
+// Plays a drum now, or at an exact later moment on the audio clock.
+function playDrum(name, time = audioContext.currentTime) {
+  drumSounds[name](time);
+}
