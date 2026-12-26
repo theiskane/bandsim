@@ -3,7 +3,7 @@
 
 const fillDrums = ["tomHigh", "tomMid", "tomLow"]; // one for each lane of the swipe
 const tomPoint = 0.35; // a tom plays when the finger is this far into its lane, near the middle
-const pullShare = 0.35; // pulling this share of the screen height gives the loudest roll
+const pullShare = 0.25; // pulling this share of the screen height gives the loudest roll
 const crashLevel = 0.5; // a roll that is at least this loud ends in a crash
 
 // The fingers that are in the middle of a gesture: pointer id -> its gesture.

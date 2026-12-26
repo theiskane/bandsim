@@ -61,7 +61,7 @@ const drumBeats = {
   },
   // A roll through the whole bar. The crash comes on the first beat of the next bar.
   roll: {
-    kick:  "x . x . x . x .",
+    kick:  "x . . . x . . .",
     crash: "^ - - - - - - -",
   },
   chorusAfterRoll: {

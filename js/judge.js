@@ -10,7 +10,8 @@ const missGrade = { name: "Huti", points: 0, color: "#ff8a8a" };
 const widestLimit = hitGrades[hitGrades.length - 1].limit;
 
 const partialGrade = hitGrades[hitGrades.length - 1]; // the best grade for a half-done gesture
-const releaseLeniency = 2; // lifting a finger in time is harder, so its limits are twice as wide
+const releaseLeniency = 3; // lifting a finger in time is harder, so its limits are wider
+const pointsFactor = { tap: 1, swipe: 2, roll: 2, release: 2 }; // gestures are worth more
 const swipeSeconds = 1; // a swipe must be finished this soon after its note
 
 let noteGrades = new Map();   // judged notes: note -> its grade
@@ -24,7 +25,7 @@ function resetScore() {
 }
 
 function getMaxScore() {
-  return drumNotes.length * hitGrades[0].points;
+  return drumNotes.reduce((sum, note) => sum + getPoints(note, hitGrades[0]), 0);
 }
 
 // Finds the closest unplayed note of this drum and grades the timing of the tap.
@@ -47,7 +48,7 @@ function findNote(drum, tapSongTime) {
   return grade ? { note: closest, grade } : null;
 }
 
-// Leniency 2 means twice as wide limits. Returns undefined if the error is too big.
+// Leniency 3 means three times as wide limits. Returns undefined if the error is too big.
 function gradeTiming(error, leniency = 1) {
   return hitGrades.find((candidate) => error <= candidate.limit * leniency);
 }
@@ -62,7 +63,11 @@ function gradeRelease(release, liftSongTime, level) {
 
 function giveGrade(note, grade) {
   noteGrades.set(note, grade);
-  score += grade.points;
+  score += getPoints(note, grade);
+}
+
+function getPoints(note, grade) {
+  return grade.points * pointsFactor[note.type];
 }
 
 // A swipe gets its grade only when it ends, but the timing is taken from its start.
